@@ -1,4 +1,4 @@
-dataset_name: "agriculture_1003"
+dataset_name: "perception"
 task: "videommmu_perception"
 test_split: test
 output_type: generate_until
