@@ -8,6 +8,6 @@ doc_to_target: !function utils.videoperception_doc_to_answer
 process_results: !function audio_gemini_utils.process_results
 metric_list:
   - metric: audio
-    aggregation: !function audio_gemini_utils.aggregate_results
+    aggregation: !function audio_gemini_utils.aggregate_results_application
     higher_is_better: true
 include: _default_template_yaml
