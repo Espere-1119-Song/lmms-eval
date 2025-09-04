@@ -148,8 +148,13 @@ def main():
             continue
         H = out_dim // 3
 
-        # Split rows into [cmp, slc, swa], each shaped [H, hidden]
-        gate_rows = [w[i * H : (i + 1) * H, :] for i in range(3)]
+        # Split rows into [cmp, slc, swa], each shaped [H, hidden].
+        # Important: g_proj_2 outputs are reshaped with `.view(..., num_heads, 3)`,
+        # which means the last dimension (gate index) is contiguous.
+        # Therefore, rows are ordered as: (head0, gate0), (head0, gate1), (head0, gate2),
+        # (head1, gate0), (head1, gate1), (head1, gate2), ...
+        # To extract per-gate weights, take every 3rd row with offsets 0,1,2.
+        gate_rows = [w[i::3, :] for i in range(3)]
         # Compute cosine similarity per gate
         sims = [compute_head_cosine_sim(gr) for gr in gate_rows]
 
@@ -163,4 +168,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
