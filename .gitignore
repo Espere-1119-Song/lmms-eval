@@ -50,3 +50,6 @@ span.log
 uv.lock
 workspace/*
 .claude/*
+
+checkpoint-3438/
+ckpt/
