@@ -1234,16 +1234,7 @@ class Qwen2_5_VLMixNSA(Qwen2_5_VLAttention):
         attn_output = nsa_output + sdpa_output
         
         attn_output = attn_output.transpose(1, 2)
-
-        if self.layer_idx == 0:
-            import os
-            rank = os.environ.get('RANK', 'unknown')
-            local_rank = os.environ.get('LOCAL_RANK', 'unknown')
-            if rank == '0':
-                print(f"[Layer {self.layer_idx}] [RANK {rank}:{local_rank}] [_nsa_attention] WARNING: g_cmp = {g_cmp.mean().item()}")
-                print(f"[Layer {self.layer_idx}] [RANK {rank}:{local_rank}] [_nsa_attention] WARNING: g_slc = {g_slc.mean().item()}")
-                print(f"[Layer {self.layer_idx}] [RANK {rank}:{local_rank}] [_nsa_attention] WARNING: g_swa = {g_swa.mean().item()}")
-            
+  
         
         return attn_output
 
@@ -1256,22 +1247,7 @@ class Qwen2_5_VLMixNSA(Qwen2_5_VLAttention):
         gates = gates / self.gate_temperature
         g_cmp, g_slc, g_swa = gates.sigmoid().unbind(-1)
         
-        # 只打印requires_grad是False的情况
-        if self.layer_idx == 0:
-            import os
-            rank = os.environ.get('RANK', 'unknown')
-            local_rank = os.environ.get('LOCAL_RANK', 'unknown')
 
-            print(f"[RANK {rank}:{local_rank}] [_nsa_attention] WARNING: g_cmp = {g_cmp.mean().item()}")
-            print(f"[RANK {rank}:{local_rank}] [_nsa_attention] WARNING: g_slc = {g_slc.mean().item()}")
-            print(f"[RANK {rank}:{local_rank}] [_nsa_attention] WARNING: g_swa = {g_swa.mean().item()}")
-            
-            print(f"[RANK {rank}:{local_rank}] [_nsa_attention] WARNING: gates.requires_grad = False")
-            print(f"[RANK {rank}:{local_rank}] [_nsa_attention] WARNING: g_cmp.requires_grad = False")
-
-            print(f"[RANK {rank}:{local_rank}] [_nsa_attention] DEBUG: self.training = {self.training}")
-            print(f"[RANK {rank}:{local_rank}] [_nsa_attention] DEBUG: torch.is_grad_enabled() = {torch.is_grad_enabled()}")
-            
 
         # 扩展gates
         g_cmp_56 = torch.cat([g_cmp, g_cmp], dim=-1)
