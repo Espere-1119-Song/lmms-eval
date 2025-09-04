@@ -1,0 +1,30 @@
+=== QWEN2.5-VL ATTENTION SINK COMPREHENSIVE ANALYSIS ===
+
+Input: 16 frames + question
+Sequence Length: 512 tokens
+Model: 28 layers, 28 heads
+
+=== PANEL A: POSITION ANALYSIS ===
+Peak sink density at position: 2
+Maximum density value: 705.0
+Early positions (0-100) sink density: 827.0
+
+=== PANEL B: EARLY VS LATE ANALYSIS ===
+Early sink ratio: 0.987
+Late sink ratio: 0.013
+Early sinks: 831
+Late sinks: 11
+Total sinks: 842
+>> FINDING: Strong early-position attention sink bias detected
+
+=== PANEL C: LAYER PROGRESSION ANALYSIS ===
+Peak sink activity at layer: 3
+Maximum sinks per head: 1.64
+Minimum sinks per head: 1.00
+Sink variation across layers: 0.64
+
+=== PANEL D: STRUCTURE ANALYSIS ===
+Clustering score: 9.25
+Periodicity score: 0.05
+Dominant period: 0.0 tokens
+>> FINDING: High clustering - sinks concentrated in specific positions

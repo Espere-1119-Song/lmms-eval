@@ -1,0 +1,195 @@
+{
+  "results": {
+    "longvideobench_test_v": {
+      "alias": "longvideobench_test_v",
+      "lvb_acc,none": [],
+      "lvb_acc_stderr,none": [],
+      "submission,none": null,
+      "submission_stderr,none": "N/A"
+    },
+    "vsibench": {
+      "alias": "vsibench",
+      "vsibench_score,none": {
+        "obj_appearance_order_accuracy": 0.3802588996763754,
+        "object_abs_distance_MRA:.5:.95:.05": 0.17422062350119905,
+        "object_counting_MRA:.5:.95:.05": 0.1497345132743363,
+        "object_rel_distance_accuracy": 0.3873239436619718,
+        "object_size_estimation_MRA:.5:.95:.05": 0.5240293809024135,
+        "room_size_estimation_MRA:.5:.95:.05": 0.16076388888888887,
+        "route_planning_accuracy": 0.33505154639175255,
+        "object_rel_direction_accuracy": 0.40034007395418797,
+        "overall": 0.3139653587813907
+      },
+      "vsibench_score_stderr,none": "N/A"
+    }
+  },
+  "group_subtasks": {
+    "longvideobench_test_v": [],
+    "vsibench": []
+  },
+  "configs": {
+    "longvideobench_test_v": {
+      "task": "longvideobench_test_v",
+      "dataset_path": "longvideobench/LongVideoBench",
+      "dataset_kwargs": {
+        "token": true
+      },
+      "test_split": "test",
+      "full_docs": false,
+      "process_results_use_image": false,
+      "doc_to_visual": "<function longvideobench_doc_to_visual_v at 0x79187c1a8360>",
+      "doc_to_text": "<function longvideobench_doc_to_text at 0x79187c1a9080>",
+      "doc_to_target": "correct_choice",
+      "process_results": "<function longvideobench_process_results at 0x79187c1aa340>",
+      "description": "",
+      "target_delimiter": " ",
+      "fewshot_delimiter": "\n\n",
+      "num_fewshot": 0,
+      "metric_list": [
+        {
+          "metric": "submission",
+          "aggregation": "<function longvideobench_aggregate_results_for_submission at 0x79187c1ab240>",
+          "higher_is_better": true
+        }
+      ],
+      "output_type": "generate_until",
+      "generation_kwargs": {
+        "max_new_tokens": 32,
+        "temperature": 0.0,
+        "do_sample": false,
+        "until": [
+          "\n\n"
+        ]
+      },
+      "repeats": 1,
+      "should_decontaminate": false,
+      "lmms_eval_specific_kwargs": {
+        "default": {
+          "pre_prompt": "",
+          "post_prompt": "Answer with the option's letter from the given choices directly.\n"
+        },
+        "pre_prompt": "",
+        "post_prompt": "Answer with the option's letter from the given choices directly.\n"
+      }
+    },
+    "vsibench": {
+      "task": "vsibench",
+      "dataset_path": "nyu-visionx/VSI-Bench",
+      "dataset_kwargs": {
+        "token": true
+      },
+      "test_split": "test",
+      "full_docs": false,
+      "process_results_use_image": false,
+      "process_docs": "<function process_docs at 0x7918757a1300>",
+      "doc_to_visual": "<function vsibench_doc_to_visual at 0x7918757a1c60>",
+      "doc_to_text": "<function vsibench_doc_to_text at 0x7918757a23e0>",
+      "doc_to_target": "ground_truth",
+      "process_results": "<function vsibench_process_results at 0x7918757a3060>",
+      "description": "",
+      "target_delimiter": " ",
+      "fewshot_delimiter": "\n\n",
+      "num_fewshot": 0,
+      "metric_list": [
+        {
+          "metric": "vsibench_score",
+          "aggregation": "<function vsibench_aggregate_results at 0x7918757a3920>",
+          "higher_is_better": true
+        }
+      ],
+      "output_type": "generate_until",
+      "generation_kwargs": {
+        "max_new_tokens": 16,
+        "temperature": 0.0,
+        "top_p": 1.0,
+        "num_beams": 1,
+        "do_sample": false,
+        "until": [
+          "\n\n"
+        ]
+      },
+      "repeats": 1,
+      "should_decontaminate": false,
+      "metadata": [
+        {
+          "version": 0.0
+        }
+      ],
+      "lmms_eval_specific_kwargs": {
+        "default": {
+          "pre_prompt": "",
+          "mca_post_prompt": "Answer with the option's letter from the given choices directly.",
+          "na_post_prompt": "Please answer the question using a single word or phrase."
+        },
+        "gemini_api": {
+          "pre_prompt": "",
+          "mca_post_prompt": "Answer with the option's letter from the given choices directly.",
+          "na_post_prompt": "Do not response anything other than a single number!"
+        },
+        "gpt4v": {
+          "pre_prompt": "",
+          "mca_post_prompt": "Answer with the option's letter from the given choices directly.",
+          "na_post_prompt": "Do not response anything other than a single number!"
+        },
+        "pre_prompt": "",
+        "mca_post_prompt": "Answer with the option's letter from the given choices directly.",
+        "na_post_prompt": "Please answer the question using a single word or phrase."
+      }
+    }
+  },
+  "versions": {
+    "longvideobench_test_v": "Yaml",
+    "vsibench": "Yaml"
+  },
+  "n-shot": {
+    "longvideobench_test_v": 0,
+    "vsibench": 0
+  },
+  "higher_is_better": {
+    "longvideobench_test_v": {
+      "submission": true
+    },
+    "vsibench": {
+      "vsibench_score": true
+    }
+  },
+  "n-samples": {
+    "vsibench": {
+      "original": 5130,
+      "effective": 5130
+    },
+    "longvideobench_test_v": {
+      "original": 5341,
+      "effective": 5341
+    }
+  },
+  "config": {
+    "model": "qwen2_5_vl",
+    "model_args": "pretrained=/home/ubuntu/jianwen-us-midwest-1/tulab/enxin/projects/ms-swift/checkpoint-3438,max_pixels=50176,interleave_visuals=False,fps=1,max_num_frames=500,attn_implementation=flash_attention_2",
+    "batch_size": "1",
+    "batch_sizes": [],
+    "device": null,
+    "use_cache": null,
+    "limit": null,
+    "bootstrap_iters": 100000,
+    "gen_kwargs": "",
+    "random_seed": 0,
+    "numpy_seed": 1234,
+    "torch_seed": 1234,
+    "fewshot_seed": 1234
+  },
+  "git_hash": "9a895c4",
+  "date": "20250810_164937",
+  "task_hashes": {},
+  "model_source": "qwen2_5_vl",
+  "model_name": "/home/ubuntu/jianwen-us-midwest-1/tulab/enxin/projects/ms-swift/checkpoint-3438",
+  "model_name_sanitized": "ms-swift__checkpoint-3438",
+  "system_instruction": null,
+  "system_instruction_sha": null,
+  "fewshot_as_multiturn": false,
+  "chat_template": null,
+  "chat_template_sha": null,
+  "start_time": 58518.233146603,
+  "end_time": 113389.068813515,
+  "total_evaluation_time_seconds": "54870.835666912"
+}

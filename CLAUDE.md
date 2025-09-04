@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # Development Guidelines
 
 This document contains critical information about working with this codebase. Follow these guidelines precisely.
@@ -74,25 +78,74 @@ This document contains critical information about working with this codebase. Fo
 - **File Organsiation**: Balance file organization with simplicity - use an appropriate number of files for the project scale
 
 
-## Core Components
+## Architecture Overview
 
-- `__main__.py`: Main entry point
-- `api`: API for the project
-- `tasks`: Tasks for the project
-- `models`: Models for the project
-- `loggers`: Loggers for the project
-- `utils`: Utility functions for the project
-- `tests`: Tests for the project
-- `configs`: Configs for the project
-- `data`: Data for the project
+lmms-eval is a comprehensive evaluation framework for Large Multimodal Models (LMMs) that supports text, image, video, and audio tasks. The codebase follows a modular architecture:
 
-Launch Command:
+### Core Components
 
+- `lmms_eval/__main__.py`: CLI entry point with argument parsing and evaluation orchestration
+- `lmms_eval/evaluator.py`: Main evaluation logic and result aggregation
+- `lmms_eval/api/`: Core API interfaces (model, task, metrics, filters, samplers)
+- `lmms_eval/models/`: Model implementations organized by type:
+  - `simple/`: Direct model implementations (70+ models including LLaVA, Qwen2-VL, etc.)
+  - `chat/`: Chat-optimized model wrappers
+  - `model_utils/`: Shared utilities for video loading, audio processing
+- `lmms_eval/tasks/`: Task definitions (100+ benchmarks including MMMU, MME, VQA tasks)
+- `lmms_eval/filters/`: Data processing filters (decontamination, extraction, selection)
+- `lmms_eval/loggers/`: Result logging (W&B, evaluation tracking, HuggingFace Hub)
+- `lmms_eval/llm_judge/`: LLM-as-a-judge infrastructure for subjective evaluations
+
+### Key Design Patterns
+
+- **Plugin Architecture**: Tasks and models are registered dynamically
+- **Modular Evaluation**: Supports batched inference, caching, and distributed evaluation
+- **Multi-Modal Processing**: Unified interface for text, image, video, and audio inputs
+- **Extensible Metrics**: Custom evaluation metrics and LLM judges
+
+## Common Commands
+
+**Basic Evaluation:**
 ```bash
-python -m lmms_eval --model qwen2_5_vl --model_args pretrained=Qwen/Qwen2.5-VL-3B-Instruct,max_pixels=12845056,attn_implementation=sdpa --tasks mmmu,mme,mmlu_flan_n_shot_generative --batch_size 128 --limit 8 --device cuda:0
+python -m lmms_eval --model qwen2_5_vl --model_args pretrained=Qwen/Qwen2.5-VL-3B-Instruct,max_pixels=12845056,attn_implementation=sdpa --tasks mmmu,mme --batch_size 128 --device cuda:0
 ```
 
+**List Available Tasks:**
+```bash
+python -m lmms_eval --tasks list
+```
 
+**Run Single Test:**
+```bash
+python -m lmms_eval --model llava --model_args pretrained=liuhaotian/llava-v1.6-7b --tasks okvqa --limit 10
+```
+
+## Working with Models and Tasks
+
+### Adding New Models
+1. Models go in `lmms_eval/models/simple/` or `lmms_eval/models/chat/`
+2. Follow existing patterns (see `qwen2_5_vl.py` as example)
+3. Register model in `lmms_eval/models/__init__.py`
+4. Key methods: `__init__`, `generate_until`, `loglikelihood` 
+
+### Adding New Tasks
+1. Create task directory in `lmms_eval/tasks/`
+2. Include YAML config and `utils.py` with evaluation logic
+3. Follow existing task patterns (see `mmmu/` as example)
+4. Tasks auto-register via file discovery
+
+### Model Arguments Format
+```bash
+--model_args "pretrained=model/path,device=cuda:0,dtype=float16,max_pixels=1024"
+```
+
+### Key Environment Variables
+```bash
+export HF_HOME="<cache_path>"      # HuggingFace cache
+export HF_TOKEN="<token>"          # HuggingFace access token  
+export OPENAI_API_KEY="<key>"      # For API-based models
+export CUDA_VISIBLE_DEVICES="0,1"  # GPU selection
+```
 
 
 ## Pull Requests
@@ -121,21 +174,23 @@ python -m lmms_eval --model qwen2_5_vl --model_args pretrained=Qwen/Qwen2.5-VL-3
      - Function calls: multi-line with proper indent
      - Imports: split into multiple lines
 
-2. Type Checking
+2. Code Formatting
+   - Black: `uv run black --line-length=240 .` (matches pre-commit)
+   - isort: `uv run isort --profile black .`
+   - Pre-commit hooks: Black and isort run automatically on commit
+
+3. Type Checking
    - Tool: `uv run pyright`
    - Requirements:
      - Explicit None checks for Optional
      - Type narrowing for strings
      - Version warnings can be ignored if checks pass
 
-3. Pre-commit
+4. Pre-commit
    - Config: `.pre-commit-config.yaml`
    - Runs: on git commit
-   - Tools: Prettier (YAML/JSON), Ruff (Python)
-   - Ruff updates:
-     - Check PyPI versions
-     - Update config rev
-     - Commit config first
+   - Tools: Black (line-length=240), isort (profile=black)
+   - Manual run: `uv run pre-commit run --all-files`
 
 ## Error Resolution
 

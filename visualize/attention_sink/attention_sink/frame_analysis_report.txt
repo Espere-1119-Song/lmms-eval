@@ -1,0 +1,48 @@
+=== VIDEO FRAME ATTENTION SINK ANALYSIS ===
+
+Video: 6H6nCpGW1nU.mp4
+Question: What formulas and mathematical concepts are shown in this video?
+Total frames: 16
+Total tokens: 512
+Tokens per frame: ~31.3
+
+=== ATTENTION SINK DISTRIBUTION ===
+Total sinks detected: 842
+Question region sinks: 751.0 (89.2%)
+Vision region sinks: 91.0 (10.8%)
+
+=== PER-FRAME ANALYSIS ===
+Frame 0: 0 sinks (0.0%)
+Frame 1: 71 sinks (8.4%)
+  └─ Top sink: Layer 0, Head 3, Pos 14, Attn 0.6992
+Frame 2: 2 sinks (0.2%)
+  └─ Top sink: Layer 19, Head 0, Pos 66, Attn 0.0036
+Frame 3: 3 sinks (0.4%)
+  └─ Top sink: Layer 27, Head 13, Pos 86, Attn 0.0179
+Frame 4: 1 sinks (0.1%)
+  └─ Top sink: Layer 19, Head 0, Pos 124, Attn 0.0037
+Frame 5: 3 sinks (0.4%)
+  └─ Top sink: Layer 27, Head 13, Pos 149, Attn 0.0170
+Frame 6: 3 sinks (0.4%)
+  └─ Top sink: Layer 19, Head 0, Pos 185, Attn 0.0038
+Frame 7: 1 sinks (0.1%)
+  └─ Top sink: Layer 19, Head 0, Pos 200, Attn 0.0039
+Frame 8: 0 sinks (0.0%)
+Frame 9: 0 sinks (0.0%)
+Frame 10: 1 sinks (0.1%)
+  └─ Top sink: Layer 19, Head 0, Pos 315, Attn 0.0040
+Frame 11: 3 sinks (0.4%)
+  └─ Top sink: Layer 19, Head 0, Pos 329, Attn 0.0037
+Frame 12: 0 sinks (0.0%)
+Frame 13: 0 sinks (0.0%)
+Frame 14: 1 sinks (0.1%)
+  └─ Top sink: Layer 19, Head 0, Pos 435, Attn 0.0039
+Frame 15: 2 sinks (0.2%)
+  └─ Top sink: Layer 19, Head 0, Pos 448, Attn 0.0043
+
+=== KEY FINDINGS ===
+🚨 CRITICAL: >80% of attention sinks in question region
+   → Model heavily biased toward question tokens
+📍 Most attended frame: Frame 1 (71 sinks)
+⚠️  High frame attention imbalance detected
+   → Standard deviation: 16.9, Mean: 5.7

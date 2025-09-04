@@ -1,0 +1,211 @@
+=== Qwen2.5-VL Attention Sink Analysis ===
+
+Input: 10 frames + question
+Sequence Length: 332 tokens
+Model: Qwen2.5-VL-7B-Instruct
+
+=== Global Statistics ===
+avg_sink_ratio: 0.0032
+std_sink_ratio: 0.0005
+avg_first_token_attention: 0.0098
+sequence_length: 332.0000
+num_layers: 28.0000
+num_heads: 28.0000
+
+=== Layer-wise Statistics ===
+
+Layer 0:
+  Average attention: 0.003006
+  Max attention: 0.267578
+  Sink ratio: 0.0033
+  Total sinks: 31
+  First token attention: 0.010315
+
+Layer 1:
+  Average attention: 0.003006
+  Max attention: 0.144531
+  Sink ratio: 0.0038
+  Total sinks: 35
+  First token attention: 0.022217
+
+Layer 2:
+  Average attention: 0.003006
+  Max attention: 0.172852
+  Sink ratio: 0.0043
+  Total sinks: 40
+  First token attention: 0.016235
+
+Layer 3:
+  Average attention: 0.003006
+  Max attention: 0.120605
+  Sink ratio: 0.0055
+  Total sinks: 51
+  First token attention: 0.007477
+
+Layer 4:
+  Average attention: 0.003006
+  Max attention: 0.722656
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.004730
+
+Layer 5:
+  Average attention: 0.003006
+  Max attention: 0.683594
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.008606
+
+Layer 6:
+  Average attention: 0.003006
+  Max attention: 0.570312
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.008728
+
+Layer 7:
+  Average attention: 0.003006
+  Max attention: 0.582031
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.008118
+
+Layer 8:
+  Average attention: 0.003006
+  Max attention: 0.527344
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.006866
+
+Layer 9:
+  Average attention: 0.003006
+  Max attention: 0.439453
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.007385
+
+Layer 10:
+  Average attention: 0.003006
+  Max attention: 0.498047
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.006287
+
+Layer 11:
+  Average attention: 0.003006
+  Max attention: 0.474609
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.006531
+
+Layer 12:
+  Average attention: 0.003006
+  Max attention: 0.425781
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.006134
+
+Layer 13:
+  Average attention: 0.003006
+  Max attention: 0.337891
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.006409
+
+Layer 14:
+  Average attention: 0.003006
+  Max attention: 0.468750
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.006439
+
+Layer 15:
+  Average attention: 0.003006
+  Max attention: 0.417969
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.006744
+
+Layer 16:
+  Average attention: 0.003006
+  Max attention: 0.451172
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.007019
+
+Layer 17:
+  Average attention: 0.003006
+  Max attention: 0.546875
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.006409
+
+Layer 18:
+  Average attention: 0.003006
+  Max attention: 0.523438
+  Sink ratio: 0.0032
+  Total sinks: 30
+  First token attention: 0.005890
+
+Layer 19:
+  Average attention: 0.003006
+  Max attention: 0.574219
+  Sink ratio: 0.0033
+  Total sinks: 31
+  First token attention: 0.005798
+
+Layer 20:
+  Average attention: 0.003006
+  Max attention: 0.648438
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.006836
+
+Layer 21:
+  Average attention: 0.003006
+  Max attention: 0.632812
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.007263
+
+Layer 22:
+  Average attention: 0.003006
+  Max attention: 0.707031
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.007874
+
+Layer 23:
+  Average attention: 0.003006
+  Max attention: 0.617188
+  Sink ratio: 0.0031
+  Total sinks: 29
+  First token attention: 0.010681
+
+Layer 24:
+  Average attention: 0.003006
+  Max attention: 0.648438
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.015625
+
+Layer 25:
+  Average attention: 0.003006
+  Max attention: 0.605469
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.009827
+
+Layer 26:
+  Average attention: 0.003006
+  Max attention: 0.593750
+  Sink ratio: 0.0030
+  Total sinks: 28
+  First token attention: 0.021240
+
+Layer 27:
+  Average attention: 0.003006
+  Max attention: 0.447266
+  Sink ratio: 0.0034
+  Total sinks: 32
+  First token attention: 0.029419
