@@ -54,3 +54,5 @@ workspace/*
 checkpoint-3438/
 ckpt/
 MInference/
+visualize/attention_pattern/attention_map/*
+visualize/attention_sink/attention_sink/*

@@ -1,7 +1,7 @@
 export CUDA_LAUNCH_BLOCKING=1
 export TORCH_USE_CUDA_DSA=1
 
-accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
     --model doneright \
     --model_args=pretrained=ckpt/mixnsa/checkpoint-9800,max_pixels=50176,interleave_visuals=False,fps=4,attn_implementation=flash_attention_2 \
     --tasks vsibench \
@@ -9,7 +9,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
     --batch_size 1 \
     --output_path nsa_results/vsibench/4fps
 
-accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
     --model doneright \
     --model_args=pretrained=ckpt/mixnsa/checkpoint-9800,max_pixels=50176,interleave_visuals=False,fps=1,attn_implementation=flash_attention_2 \
     --tasks vsibench \
@@ -17,7 +17,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
     --batch_size 1 \
     --output_path nsa_results/vsibench/1fps
 
-accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
     --model doneright \
     --model_args=pretrained=ckpt/mixnsa/checkpoint-9800,max_pixels=50176,interleave_visuals=False,fps=8,attn_implementation=flash_attention_2 \
     --tasks vsibench \
@@ -25,7 +25,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
     --batch_size 1 \
     --output_path nsa_results/vsibench/8fps
 
-accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
     --model doneright \
     --model_args=pretrained=ckpt/mixnsa/checkpoint-9800,max_pixels=100342,interleave_visuals=False,fps=4,max_num_frames=1000,attn_implementation=flash_attention_2 \
     --tasks vsibench \
@@ -33,7 +33,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
     --batch_size 1 \
     --output_path nsa_results/vsibench/4fps_128
 
-accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
     --model doneright \
     --model_args=pretrained=ckpt/mixnsa/checkpoint-9800,max_pixels=200684,interleave_visuals=False,fps=4,max_num_frames=500,attn_implementation=flash_attention_2 \
     --tasks vsibench \
@@ -41,7 +41,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
     --batch_size 1 \
     --output_path nsa_results/vsibench/4fps_256
 
-# accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+# accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
 #     --model doneright \
 #     --model_args=pretrained=ckpt/nsa_64_32_256/v11-20250808-062621/checkpoint-2500,max_pixels=50176,interleave_visuals=False,fps=4,max_num_frames=500,attn_implementation=flash_attention_2 \
 #     --tasks longvideobench_val_v \
@@ -49,7 +49,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
 #     --batch_size 1 \
 #     --output_path nsa_results/longvideobench/4fps
 
-# accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+# accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
 #     --model doneright \
 #     --model_args=pretrained=ckpt/nsa_64_32_256/v11-20250808-062621/checkpoint-2500,max_pixels=50176,interleave_visuals=False,fps=8,max_num_frames=500,attn_implementation=flash_attention_2 \
 #     --tasks longvideobench_val_v \
@@ -57,7 +57,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
 #     --batch_size 1 \
 #     --output_path nsa_results/longvideobench/8fps
 
-# accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+# accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
 #     --model doneright \
 #     --model_args=pretrained=ckpt/nsa_64_32_256/v11-20250808-062621/checkpoint-2500,max_pixels=50176,interleave_visuals=False,fps=1,max_num_frames=500,attn_implementation=flash_attention_2 \
 #     --tasks vsibench \
@@ -65,7 +65,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
 #     --batch_size 1 \
 #     --output_path nsa_results/vsibench/1fps
 
-# accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+# accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
 #     --model doneright \
 #     --model_args=pretrained=ckpt/nsa_64_32_256/v11-20250808-062621/checkpoint-2500,max_pixels=50176,interleave_visuals=False,fps=2,max_num_frames=500,attn_implementation=flash_attention_2 \
 #     --tasks vsibench \
@@ -73,7 +73,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
 #     --batch_size 1 \
 #     --output_path nsa_results/vsibench/2fps
 
-# accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+# accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
 #     --model doneright \
 #     --model_args=pretrained=ckpt/nsa_64_32_256/v11-20250808-062621/checkpoint-2500,max_pixels=50176,interleave_visuals=False,fps=4,max_num_frames=500,attn_implementation=flash_attention_2 \
 #     --tasks vsibench \
@@ -81,7 +81,7 @@ accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
 #     --batch_size 1 \
 #     --output_path nsa_results/vsibench/4fps
 
-# accelerate launch --num_processes=8 --main_process_port=12346 -m lmms_eval \
+# accelerate launch --num_processes=4 --main_process_port=12346 -m lmms_eval \
 #     --model doneright \
 #     --model_args=pretrained=ckpt/nsa_64_32_256/v11-20250808-062621/checkpoint-2500,max_pixels=50176,interleave_visuals=False,fps=8,max_num_frames=500,attn_implementation=flash_attention_2 \
 #     --tasks vsibench \
