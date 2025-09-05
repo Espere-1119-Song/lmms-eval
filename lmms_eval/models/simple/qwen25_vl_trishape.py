@@ -1,11 +1,11 @@
 """
-Qwen2.5-VL with TriangleMix optimization for accelerated long-context inference.
+Qwen2.5-VL with TriShape optimization for accelerated long-context inference.
 
-TriangleMix introduces a novel triangular attention pattern that combines efficiency
+TriShape introduces a triangular attention pattern that balances efficiency
 with accuracy for long-context multimodal reasoning.
 
 Example usage:
-    python -m lmms_eval --model qwen25_vl_trianglemix \\
+    python -m lmms_eval --model qwen25_vl_trishape \\
                         --model_args pretrained=Qwen/Qwen2.5-VL-7B-Instruct \\
                         --tasks mmmu \\
                         --batch_size 1
@@ -21,9 +21,8 @@ from loguru import logger as eval_logger
 from PIL import Image
 
 import torch.nn as nn
-from transformers import AutoTokenizer
+from transformers import AutoTokenizer,Qwen2_5_VLForConditionalGeneration
 from accelerate import Accelerator
-from ..qwen25_vl.modeling_qwen2_5_vl import Qwen2_5_VLForConditionalGeneration
 
 from ..qwen25_vl.processing_qwen2_5_vl import Qwen2_5_VLProcessor  
 from ..qwen25_vl.vision_process import process_vision_info
@@ -33,35 +32,35 @@ from lmms_eval.api.instance import Instance
 from lmms_eval.api.model import lmms
 from lmms_eval.api.registry import register_model
 
-# Try to import TriangleMix from MInference first
+# Try to import TriShape from MInference first
 try:
     from minference import MInference
     MINFERENCE_AVAILABLE = True
 except ImportError:
     MINFERENCE_AVAILABLE = False
 
-# Try to import TriangleMix directly if available
-TRIANGLEMIX_AVAILABLE = False
+# Try to import TriShape directly if available (optional)
+TRISHAPE_AVAILABLE = False
 try:
-    # Add TriangleMix directory to path if it exists
-    trianglemix_path = "/lambda/nfs/jianwen-us-midwest-1/tulab/enxin/projects/lmms-eval/MInference/TriangleMix"
-    if os.path.exists(trianglemix_path):
-        sys.path.insert(0, trianglemix_path)
-        TRIANGLEMIX_AVAILABLE = True
-        eval_logger.info(f"Found TriangleMix at: {trianglemix_path}")
+    # Add TriShape directory to path if it exists
+    trishape_path = "lmms-eval/MInference/TriangleMix"
+    if os.path.exists(trishape_path):
+        sys.path.insert(0, trishape_path)
+        TRISHAPE_AVAILABLE = True
+        eval_logger.info(f"Found TriShape at: {trishape_path}")
 except Exception as e:
-    eval_logger.warning(f"TriangleMix not found: {e}")
+    eval_logger.warning(f"TriShape not found: {e}")
 
-if not MINFERENCE_AVAILABLE and not TRIANGLEMIX_AVAILABLE:
-    warnings.warn("Neither MInference nor TriangleMix available. Install MInference with: pip install minference")
+if not MINFERENCE_AVAILABLE and not TRISHAPE_AVAILABLE:
+    warnings.warn("Neither MInference nor TriShape available. Install MInference with: pip install minference")
 
 
-@register_model("qwen25_vl_trianglemix")
-class Qwen2_5_VLTriangleMix(lmms):
+@register_model("qwen25_vl_trishape")
+class Qwen2_5_VLTriShape(lmms):
     """
-    Qwen2.5-VL Model with TriangleMix optimization for long-context inference acceleration.
-    
-    TriangleMix implements triangular attention patterns that provide efficient
+    Qwen2.5-VL Model with TriShape optimization for long-context inference acceleration.
+
+    TriShape implements triangular attention patterns that provide efficient
     computation while maintaining high accuracy for long sequences.
     """
 
@@ -73,7 +72,7 @@ class Qwen2_5_VLTriangleMix(lmms):
         batch_size: Optional[Union[int, str]] = 1,
         use_cache: bool = True,
         attn_implementation: Optional[str] = None,
-        # TriangleMix specific parameters
+        # TriShape specific parameters
         attn_kwargs: Optional[Dict[str, Any]] = None,
         # Vision parameters 
         min_pixels: int = 256 * 28 * 28,
@@ -85,9 +84,9 @@ class Qwen2_5_VLTriangleMix(lmms):
     ):
         super().__init__()
         
-        # Store TriangleMix configuration
-        self.attn_type = "tri_shape"  # TriangleMix uses tri_shape pattern
-        self.kv_type = "dense"  # TriangleMix typically uses dense KV
+        # Store TriShape configuration
+        self.attn_type = "tri_shape"
+        self.kv_type = "dense"
         self.attn_kwargs = attn_kwargs or {}
         self._optimization_applied = False
         
@@ -114,7 +113,7 @@ class Qwen2_5_VLTriangleMix(lmms):
         self.use_custom_video_loader = use_custom_video_loader
         self.fps = fps
         
-        eval_logger.info(f"Loading Qwen2.5-VL model with TriangleMix optimization...")
+        eval_logger.info(f"Loading Qwen2.5-VL model with TriShape optimization...")
         eval_logger.info(f"  Model: {pretrained}")
         
         # Load model
@@ -135,8 +134,8 @@ class Qwen2_5_VLTriangleMix(lmms):
         self._tokenizer = AutoTokenizer.from_pretrained(pretrained, trust_remote_code=True)
         self.processor = Qwen2_5_VLProcessor.from_pretrained(pretrained, trust_remote_code=True)
         
-        # Apply TriangleMix optimization
-        self._apply_trianglemix()
+        # Apply TriShape optimization
+        self._apply_trishape()
         
         # Set model to evaluation mode
         self._model.eval()
@@ -151,22 +150,23 @@ class Qwen2_5_VLTriangleMix(lmms):
 
         eval_logger.info(f"Model loaded on device: {self._device}")
 
-    def _apply_trianglemix(self):
-        """Apply TriangleMix optimization."""
-        if not MINFERENCE_AVAILABLE and not TRIANGLEMIX_AVAILABLE:
-            eval_logger.warning("TriangleMix optimization not available. Using standard model.")
+    def _apply_trishape(self):
+        """Apply TriShape optimization."""
+        if not MINFERENCE_AVAILABLE and not TRISHAPE_AVAILABLE:
+            eval_logger.warning("TriShape optimization not available. Using standard model.")
             return
             
         try:
             # Get base model name for configuration
             base_model_name = self._get_base_model_name(self.pretrained)
             
-            eval_logger.info(f"Applying TriangleMix optimization")
+            eval_logger.info(f"Applying TriShape optimization")
             eval_logger.info(f"Base model name: {base_model_name}")
             
             if MINFERENCE_AVAILABLE:
                 # Patch only LLM via wrapper container (mirror xAttention approach)
-                minference_patch = MInference(attn_type="tri_shape", model_name=base_model_name, kv_type=self.kv_type, attn_kwargs=self.attn_kwargs)
+                minference_patch = MInference(attn_type=self.attn_type, model_name=base_model_name, kv_type=self.kv_type, attn_kwargs=self.attn_kwargs)
+                effective_attn = self.attn_type
 
                 class _Inner(nn.Module):
                     def __init__(self, layers):
@@ -203,20 +203,20 @@ class Qwen2_5_VLTriangleMix(lmms):
                     elif hasattr(self._model, "language_model"):
                         self._model.language_model.layers = patched.model.layers
                     self._optimization_applied = True
-                    eval_logger.info("✅ TriangleMix (MInference tri_shape) applied to language_model via wrapper")
+                    eval_logger.info(f"✅ TriShape (MInference {effective_attn}) applied to language_model via wrapper")
                 else:
-                    eval_logger.warning("TriangleMix wrapper returned None; continuing without optimization")
+                    eval_logger.warning("TriShape wrapper returned None; continuing without optimization")
                     self._optimization_applied = False
                 
-            elif TRIANGLEMIX_AVAILABLE:
-                # Try to use standalone TriangleMix implementation
-                eval_logger.info("Attempting to use standalone TriangleMix implementation")
-                # This would require specific TriangleMix integration code
+            elif TRISHAPE_AVAILABLE:
+                # Try to use standalone TriShape implementation
+                eval_logger.info("Attempting to use standalone TriShape implementation")
+                # This would require specific TriShape integration code
                 # For now, fall back to warning
-                eval_logger.warning("Standalone TriangleMix integration not implemented. Please use MInference.")
+                eval_logger.warning("Standalone TriShape integration not implemented. Please use MInference.")
                 
         except Exception as e:
-            eval_logger.error(f"Failed to apply TriangleMix: {e}")
+            eval_logger.error(f"Failed to apply TriShape: {e}")
             eval_logger.warning("Falling back to standard model")
             self._optimization_applied = False
     
@@ -294,7 +294,7 @@ class Qwen2_5_VLTriangleMix(lmms):
                 return -len(toks), x[0]
 
             from tqdm import tqdm
-            pbar = tqdm(total=len(requests), disable=(self.rank != 0), desc="Model Responding (TriangleMix)")
+            pbar = tqdm(total=len(requests), disable=(self.rank != 0), desc="Model Responding (TriShape)")
 
             re_ords = utils.Collator([reg.args for reg in requests], _collate, grouping=True)
             chunks = re_ords.get_batched(n=self.batch_size, batch_fn=None)
@@ -374,15 +374,15 @@ class Qwen2_5_VLTriangleMix(lmms):
 
     def loglikelihood(self, requests: List[Instance]) -> List[Tuple[float, bool]]:
         """Compute log-likelihood for a list of requests."""
-        eval_logger.warning("loglikelihood not fully implemented for qwen25_vl_trianglemix")
+        eval_logger.warning("loglikelihood not fully implemented for qwen25_vl_trishape")
         return [(0.0, False) for _ in requests]
 
     def get_optimization_status(self) -> Dict[str, Any]:
-        """Get TriangleMix optimization status."""
+        """Get TriShape optimization status."""
         return {
-            "optimization_type": "TriangleMix",
+            "optimization_type": "TriShape",
             "minference_available": MINFERENCE_AVAILABLE,
-            "trianglemix_available": TRIANGLEMIX_AVAILABLE,
+            "trishape_available": TRISHAPE_AVAILABLE,
             "optimization_applied": self._optimization_applied,
             "attn_type": self.attn_type,
             "attn_kwargs": self.attn_kwargs,
@@ -390,4 +390,4 @@ class Qwen2_5_VLTriangleMix(lmms):
         }
 
     def generate_until_multi_round(self, requests) -> List[str]:
-        raise NotImplementedError("generate_until_multi_round is not implemented for qwen25_vl_trianglemix")
+        raise NotImplementedError("generate_until_multi_round is not implemented for qwen25_vl_trishape")
