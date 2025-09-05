@@ -57,6 +57,7 @@ AVAILABLE_SIMPLE_MODELS = {
     "qwen25_vl_xattention": "Qwen2_5_VLxAttention",
     "qwen25_vl_flexprefill": "Qwen2_5_VLFlexPrefill",
     "qwen25_vl_trishape": "Qwen2_5_VLTriShape",
+    "qwen25_vl_visionzip": "Qwen2_5_VLVisionZip",
     # Backward-compat alias: point directly to new module path
     "qwen25_vl_trianglemix": "lmms_eval.models.simple.qwen25_vl_trishape.Qwen2_5_VLTriShape",
     "qwen25_vl_mminference": "Qwen2_5_VLMMInference",

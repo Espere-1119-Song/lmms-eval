@@ -20,7 +20,7 @@ from lmms_eval.api.registry import register_model
 from lmms_eval.models.model_utils.load_video import load_video_decord
 
 try:
-    from qwen_vl_utils import process_vision_info
+   from lmms_eval.models.qwen25_vl.vision_process import process_vision_info
 except ImportError:
     eval_logger.warning("Failed to import qwen_vl_utils; Please install it via `pip install qwen-vl-utils`")
 
