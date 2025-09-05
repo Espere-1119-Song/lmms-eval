@@ -20,7 +20,10 @@ import torch
 from loguru import logger as eval_logger
 from PIL import Image
 
-from transformers import AutoModelForCausalLM, AutoTokenizer
+import torch.nn as nn
+from transformers import AutoTokenizer
+from accelerate import Accelerator
+from ..qwen25_vl.modeling_qwen2_5_vl import Qwen2_5_VLForConditionalGeneration
 
 from ..qwen25_vl.processing_qwen2_5_vl import Qwen2_5_VLProcessor
 from ..qwen25_vl.vision_process import process_vision_info
@@ -124,17 +127,29 @@ class Qwen2_5_VLMMInference(lmms):
         eval_logger.info(f"  Modality-aware: {modality_aware}")
         eval_logger.info(f"  Permutation sparse: {permutation_sparse}")
         
-        # Load model
+        # Load model (bf16 on CUDA, low CPU mem usage), and map device via Accelerator when available
         model_kwargs = {
-            "torch_dtype": "auto",
-            "device_map": device_map,
+            "dtype": torch.bfloat16 if torch.cuda.is_available() else torch.float32,
+            "device_map": (device_map if device_map else device),
             "trust_remote_code": True,
+            "low_cpu_mem_usage": True,
         }
-        
         if attn_implementation:
             model_kwargs["attn_implementation"] = attn_implementation
-            
-        self._model = AutoModelForCausalLM.from_pretrained(pretrained, **model_kwargs)
+        # Accelerator-aware device assignment
+        accelerator = Accelerator()
+        self.accelerator = accelerator
+        if accelerator.num_processes > 1:
+            self._device = torch.device(f"cuda:{accelerator.local_process_index}")
+            model_kwargs["device_map"] = f"cuda:{accelerator.local_process_index}"
+        else:
+            self._device = torch.device(device) if device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            if model_kwargs["device_map"] is None:
+                model_kwargs["device_map"] = str(self._device)
+
+        self._model = Qwen2_5_VLForConditionalGeneration.from_pretrained(pretrained, **model_kwargs).eval()
+        for p in self._model.parameters():
+            p.requires_grad = False
         
         # Load tokenizer and processor
         self._tokenizer = AutoTokenizer.from_pretrained(pretrained, trust_remote_code=True)
@@ -145,12 +160,14 @@ class Qwen2_5_VLMMInference(lmms):
         
         # Set model to evaluation mode
         self._model.eval()
-        
-        if device:
-            self._device = torch.device(device)
+        if accelerator.num_processes > 1:
+            self._rank = accelerator.local_process_index
+            self._world_size = accelerator.num_processes
+            eval_logger.info(f"Accelerate multi-process: local_rank={self._rank} world_size={self._world_size}")
         else:
-            self._device = self._model.device
-            
+            self._rank = 0
+            self._world_size = 1
+
         eval_logger.info(f"Model loaded on device: {self._device}")
 
     def _apply_mminference(self):
@@ -171,25 +188,51 @@ class Qwen2_5_VLMMInference(lmms):
                 attn_type=self.attn_type,
                 model_name=base_model_name,
                 kv_type=self.kv_type,
-                attn_kwargs=self.attn_kwargs
+                attn_kwargs=self.attn_kwargs,
             )
-            
-            # Apply patch to the language model component
-            if hasattr(self._model, 'language_model'):
-                self._model.language_model = minference_patch.patch_model(self._model.language_model)
-                eval_logger.info("✅ MMInference applied to language_model component")
-            elif hasattr(self._model, 'model') and hasattr(self._model.model, 'layers'):
-                original_model = self._model
-                self._model = minference_patch.patch_model(original_model)  
-                eval_logger.info("✅ MMInference applied to main model")
+
+            # Patch only LLM via wrapper container
+            class _Inner(nn.Module):
+                def __init__(self, layers):
+                    super().__init__()
+                    self.layers = nn.ModuleList(list(layers))
+
+            class _LMContainer(nn.Module):
+                def __init__(self, gen_model):
+                    super().__init__()
+                    self._gen = gen_model
+                    self.config = gen_model.config
+                    if hasattr(gen_model, "model") and hasattr(gen_model.model, "language_model"):
+                        layers = getattr(gen_model.model.language_model, "layers", None)
+                    else:
+                        layers = None
+                    if layers is None:
+                        raise AttributeError("language_model.layers not found on generation model")
+                    self.model = _Inner(layers)
+
+                def prepare_inputs_for_generation(self, *args, **kwargs):
+                    return self._gen.prepare_inputs_for_generation(*args, **kwargs)
+
+                def apply(self, fn):
+                    fn(self)
+                    for layer in self.model.layers:
+                        fn(layer)
+                    return self
+
+            container = _LMContainer(self._model)
+            patched = minference_patch(container)
+            if patched is not None and hasattr(patched, "model") and hasattr(patched.model, "layers"):
+                if hasattr(self._model, "model") and hasattr(self._model.model, "language_model"):
+                    self._model.model.language_model.layers = patched.model.layers
+                elif hasattr(self._model, "language_model"):
+                    self._model.language_model.layers = patched.model.layers
+                self._optimization_applied = True
+                eval_logger.info("✅ MMInference applied to language_model via wrapper")
+                eval_logger.info(f"   - Modality-aware attention: {self.modality_aware}")
+                eval_logger.info(f"   - Permutation sparse patterns: {self.permutation_sparse}")
             else:
-                eval_logger.warning(f"Cannot locate language model component in {type(self._model)}")
-                return
-                
-            self._optimization_applied = True
-            eval_logger.info(f"🚀 MMInference optimization complete!")
-            eval_logger.info(f"   - Modality-aware attention: {self.modality_aware}")
-            eval_logger.info(f"   - Permutation sparse patterns: {self.permutation_sparse}")
+                eval_logger.warning("MMInference wrapper returned None; continuing without optimization")
+                self._optimization_applied = False
             
         except Exception as e:
             eval_logger.error(f"Failed to apply MMInference: {e}")
@@ -229,6 +272,8 @@ class Qwen2_5_VLMMInference(lmms):
 
     @property
     def model(self):
+        if hasattr(self, "accelerator"):
+            return self.accelerator.unwrap_model(self._model)
         return self._model
 
     @property
@@ -260,125 +305,92 @@ class Qwen2_5_VLMMInference(lmms):
             return torch.cat(padded_sequences, dim=0)
 
     def generate_until(self, requests: List[Instance]) -> List[str]:
-        """Generate responses for a list of requests using MMInference-optimized model."""
-        res = []
-        
-        def _collate(x):
-            toks = self.tokenizer.encode(x[0])
-            return len(toks), x[0]
+        with torch.no_grad():
+            res: List[str] = []
 
-        from tqdm import tqdm
-        pbar = tqdm(total=len(requests), disable=(self.rank != 0), desc="Model Responding (MMInference)")
-        
-        for contexts, gen_kwargs, doc_to_visual, doc_to_target, requests_i in [group for group in utils.grouper(requests, self.batch_size)]:
-            visuals = [doc_to_visual(doc) for doc in contexts]
-            visual_paths = []
-            
-            for visual in visuals:
-                if isinstance(visual, str):
-                    visual_paths.append(visual)
-                elif isinstance(visual, list) and len(visual) > 0:
-                    visual_paths.append(visual[0])
-                else:
-                    visual_paths.append(None)
-                    
-            contexts_prompts = []
-            for context in contexts:
-                if isinstance(context, str):
-                    contexts_prompts.append(context)
-                elif isinstance(context, list) and len(context) > 0:
-                    contexts_prompts.append(context[0])
-                else:
-                    contexts_prompts.append("")
+            def _collate(x):
+                toks = self.tokenizer.encode(x[0])
+                return -len(toks), x[0]
 
-            # Process vision inputs with MMInference-aware processing
-            inputs_list = []
-            for i, (prompt, visual_path) in enumerate(zip(contexts_prompts, visual_paths)):
-                if visual_path:
-                    try:
-                        # Process visual input with enhanced multimodal handling
-                        if visual_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
-                            # Video processing with MMInference optimizations
-                            vision_info = process_vision_info(
-                                [visual_path],
-                                max_num_frames=self.max_num_frames,
-                                use_custom_video_loader=self.use_custom_video_loader,
-                                fps=self.fps,
-                            )[0]
-                        else:
-                            # Image processing with MMInference optimizations
-                            image = Image.open(visual_path).convert("RGB")
-                            vision_info = {"image": image}
-                            
-                        # Create conversation format optimized for MMInference
-                        conversation = [
-                            {
-                                "role": "user",
-                                "content": [
-                                    vision_info,
-                                    {"type": "text", "text": prompt}
-                                ],
-                            }
-                        ]
-                        
-                        # Apply chat template and process with multimodal awareness
-                        text_prompt = self.processor.apply_chat_template(conversation, tokenize=False, add_generation_prompt=True)
-                        inputs = self.processor(
-                            text=[text_prompt],
-                            images=[vision_info.get("image")] if "image" in vision_info else None,
-                            videos=[vision_info.get("video")] if "video" in vision_info else None,
-                            padding=True,
-                            return_tensors="pt",
-                        )
-                        inputs = {k: v.to(self.device) for k, v in inputs.items()}
-                        inputs_list.append(inputs)
-                        
-                    except Exception as e:
-                        eval_logger.error(f"Error processing visual input {visual_path}: {e}")
-                        # Fallback to text-only
-                        inputs = self.processor(text=[prompt], return_tensors="pt", padding=True)
-                        inputs = {k: v.to(self.device) for k, v in inputs.items()}
-                        inputs_list.append(inputs)
-                else:
-                    # Text-only input (still benefits from MMInference text optimizations)
-                    inputs = self.processor(text=[prompt], return_tensors="pt", padding=True)
-                    inputs = {k: v.to(self.device) for k, v in inputs.items()}
-                    inputs_list.append(inputs)
+            from tqdm import tqdm
+            pbar = tqdm(total=len(requests), disable=(self.rank != 0), desc="Model Responding (MMInference)")
 
-            # Generate responses with MMInference multimodal optimizations
-            batch_responses = []
-            for inputs in inputs_list:
-                try:
-                    # Set generation parameters optimized for multimodal scenarios
-                    generation_params = {
-                        "max_new_tokens": gen_kwargs.get("max_gen_toks", 512),
-                        "do_sample": gen_kwargs.get("do_sample", False),
-                        "temperature": gen_kwargs.get("temperature", 0.0),
-                        "pad_token_id": self.tokenizer.eos_token_id,
-                        "use_cache": self.use_cache,
-                    }
-                    
-                    with torch.no_grad():
-                        # MMInference optimizes cross-modal attention patterns
-                        outputs = self.model.generate(**inputs, **generation_params)
-                        
-                    # Extract generated tokens (excluding input tokens)
-                    input_token_len = inputs["input_ids"].shape[1]
-                    generated_tokens = outputs[:, input_token_len:]
-                    
-                    # Decode response
-                    response = self.tokenizer.decode(generated_tokens[0], skip_special_tokens=True)
-                    batch_responses.append(response)
-                    
-                except Exception as e:
-                    eval_logger.error(f"Generation error: {e}")
-                    batch_responses.append("")
-            
-            res.extend(batch_responses)
-            pbar.update(len(contexts))
+            re_ords = utils.Collator([reg.args for reg in requests], _collate, grouping=True)
+            chunks = re_ords.get_batched(n=self.batch_size, batch_fn=None)
+            for chunk in chunks:
+                contexts, all_gen_kwargs, doc_to_visual, doc_id, task, split = zip(*chunk)
+                task = task[0]
+                split = split[0]
+                visual_list = [doc_to_visual[0](self.task_dict[task][split][ids]) for ids in doc_id]
+                gen_kwargs = all_gen_kwargs[0]
 
-        pbar.close()
-        return res
+                until = gen_kwargs.get("until", [self.tokenizer.decode(self.eot_token_id)])
+                if isinstance(until, str):
+                    until = [until]
+                elif not isinstance(until, list):
+                    raise ValueError(f"Expected `gen_kwargs['until']` to be Union[str, list], got {type(until)}")
+                until = [item for item in until if item != "\n\n"]
+
+                if isinstance(contexts, tuple):
+                    contexts = list(contexts)
+                for i in range(len(contexts)):
+                    if "<image>" in contexts[i]:
+                        contexts[i] = contexts[i].replace("<image>", "")
+
+                batched_messages = []
+                for i, context in enumerate(contexts):
+                    message = []
+                    message.append({"role": "system", "content": "You are a helpful assistant."})
+
+                    processed_visuals = []
+                    if visual_list[i] is not None:
+                        for visual in visual_list[i]:
+                            if isinstance(visual, str) and visual.lower().endswith((".mp4", ".avi", ".mov", ".mkv")):
+                                processed_visuals.append({"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels})
+                            elif isinstance(visual, Image.Image):
+                                processed_visuals.append({"type": "image", "image": visual.convert("RGB"), "max_pixels": self.max_pixels, "min_pixels": self.min_pixels})
+
+                    message.append({"role": "user", "content": processed_visuals + [{"type": "text", "text": context}]})
+                    batched_messages.append(message)
+
+                texts = [self.processor.apply_chat_template(msg, tokenize=False, add_generation_prompt=True) for msg in batched_messages]
+                image_inputs, video_inputs = process_vision_info(batched_messages)
+                processor_kwargs: Dict[str, Any] = {"padding": True, "return_tensors": "pt"}
+                inputs = self.processor(text=texts, images=image_inputs, videos=video_inputs, **processor_kwargs)
+                inputs = inputs.to(self._device)
+
+                default_gen_kwargs = {"max_new_tokens": 1024, "temperature": 0.0, "top_p": None, "num_beams": 1}
+                current_gen_kwargs = {**default_gen_kwargs, **gen_kwargs}
+                pad_token_id = self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else self.tokenizer.eos_token_id
+
+                cont = self.model.generate(
+                    **inputs,
+                    eos_token_id=self.tokenizer.eos_token_id,
+                    pad_token_id=pad_token_id,
+                    do_sample=True if current_gen_kwargs["temperature"] and current_gen_kwargs["temperature"] > 0 else False,
+                    temperature=current_gen_kwargs["temperature"],
+                    top_p=current_gen_kwargs["top_p"],
+                    num_beams=current_gen_kwargs["num_beams"],
+                    max_new_tokens=current_gen_kwargs["max_new_tokens"],
+                    use_cache=self.use_cache,
+                )
+
+                generated_ids_trimmed = [out_ids[len(in_ids) :] for in_ids, out_ids in zip(inputs.input_ids, cont)]
+                answers = self.processor.batch_decode(generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False)
+                for i, ans in enumerate(answers):
+                    for term in until:
+                        if len(term) > 0:
+                            ans = ans.split(term)[0]
+                    answers[i] = ans
+
+                for ans, context in zip(answers, contexts):
+                    res.append(ans)
+                    self.cache_hook.add_partial("generate_until", (context, gen_kwargs), ans)
+                    pbar.update(1)
+
+            res = re_ords.get_original(res)
+            pbar.close()
+            return res
 
     def loglikelihood(self, requests: List[Instance]) -> List[Tuple[float, bool]]:
         """Compute log-likelihood for a list of requests."""
