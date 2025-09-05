@@ -1,0 +1,134 @@
+{
+  "results": {
+    "vsibench": {
+      "alias": "vsibench",
+      "vsibench_score,none": {
+        "obj_appearance_order_accuracy": 0.25728155339805825,
+        "object_abs_distance_MRA:.5:.95:.05": 0.14448441247002397,
+        "object_counting_MRA:.5:.95:.05": 0.41469026548672566,
+        "object_rel_distance_accuracy": 0.31408450704225355,
+        "object_size_estimation_MRA:.5:.95:.05": 0.3657922350472193,
+        "room_size_estimation_MRA:.5:.95:.05": 0.24409722222222222,
+        "route_planning_accuracy": 0.3402061855670103,
+        "object_rel_direction_accuracy": 0.4142927762807263,
+        "overall": 0.31186614468928
+      },
+      "vsibench_score_stderr,none": "N/A"
+    }
+  },
+  "group_subtasks": {
+    "vsibench": []
+  },
+  "configs": {
+    "vsibench": {
+      "task": "vsibench",
+      "dataset_path": "nyu-visionx/VSI-Bench",
+      "dataset_kwargs": {
+        "token": true
+      },
+      "test_split": "test",
+      "full_docs": false,
+      "process_results_use_image": false,
+      "process_docs": "<function process_docs at 0x70357cd658a0>",
+      "doc_to_visual": "<function vsibench_doc_to_visual at 0x70357cd66200>",
+      "doc_to_text": "<function vsibench_doc_to_text at 0x70357cd66980>",
+      "doc_to_target": "ground_truth",
+      "process_results": "<function vsibench_process_results at 0x70357cd67600>",
+      "description": "",
+      "target_delimiter": " ",
+      "fewshot_delimiter": "\n\n",
+      "num_fewshot": 0,
+      "metric_list": [
+        {
+          "metric": "vsibench_score",
+          "aggregation": "<function vsibench_aggregate_results at 0x70357cd67ec0>",
+          "higher_is_better": true
+        }
+      ],
+      "output_type": "generate_until",
+      "generation_kwargs": {
+        "max_new_tokens": 16,
+        "temperature": 0.0,
+        "top_p": 1.0,
+        "num_beams": 1,
+        "do_sample": false,
+        "until": [
+          "\n\n"
+        ]
+      },
+      "repeats": 1,
+      "should_decontaminate": false,
+      "metadata": [
+        {
+          "version": 0.0
+        }
+      ],
+      "lmms_eval_specific_kwargs": {
+        "default": {
+          "pre_prompt": "",
+          "mca_post_prompt": "Answer with the option's letter from the given choices directly.",
+          "na_post_prompt": "Please answer the question using a single word or phrase."
+        },
+        "gemini_api": {
+          "pre_prompt": "",
+          "mca_post_prompt": "Answer with the option's letter from the given choices directly.",
+          "na_post_prompt": "Do not response anything other than a single number!"
+        },
+        "gpt4v": {
+          "pre_prompt": "",
+          "mca_post_prompt": "Answer with the option's letter from the given choices directly.",
+          "na_post_prompt": "Do not response anything other than a single number!"
+        },
+        "pre_prompt": "",
+        "mca_post_prompt": "Answer with the option's letter from the given choices directly.",
+        "na_post_prompt": "Please answer the question using a single word or phrase."
+      }
+    }
+  },
+  "versions": {
+    "vsibench": "Yaml"
+  },
+  "n-shot": {
+    "vsibench": 0
+  },
+  "higher_is_better": {
+    "vsibench": {
+      "vsibench_score": true
+    }
+  },
+  "n-samples": {
+    "vsibench": {
+      "original": 5130,
+      "effective": 5130
+    }
+  },
+  "config": {
+    "model": "doneright",
+    "model_args": "pretrained=ckpt/mixnsa/checkpoint-9800,max_pixels=100342,interleave_visuals=False,fps=4,max_num_frames=1000,attn_implementation=flash_attention_2",
+    "batch_size": "1",
+    "batch_sizes": [],
+    "device": null,
+    "use_cache": null,
+    "limit": null,
+    "bootstrap_iters": 100000,
+    "gen_kwargs": "",
+    "random_seed": 0,
+    "numpy_seed": 1234,
+    "torch_seed": 1234,
+    "fewshot_seed": 1234
+  },
+  "git_hash": "ad07a62",
+  "date": "20250905_101644",
+  "task_hashes": {},
+  "model_source": "doneright",
+  "model_name": "ckpt/mixnsa/checkpoint-9800",
+  "model_name_sanitized": "mixnsa__checkpoint-9800",
+  "system_instruction": null,
+  "system_instruction_sha": null,
+  "fewshot_as_multiturn": false,
+  "chat_template": null,
+  "chat_template_sha": null,
+  "start_time": 289582.052794809,
+  "end_time": 307095.988685643,
+  "total_evaluation_time_seconds": "17513.935890834022"
+}

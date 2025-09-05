@@ -63,8 +63,7 @@ class Qwen2_5_VLVisionZip(lmms):
         **kwargs,
     ) -> None:
         super().__init__()
-        # Do not use kwargs for now
-        assert kwargs == {}, f"Unexpected kwargs: {kwargs}"
+        # Allow passthrough kwargs for model loading (quantization, device_map, max_memory, etc.)
 
         # Validate attention implementation
         valid_attn_implementations = [None, "flash_attention_2", "sdpa", "eager"]
@@ -83,6 +82,7 @@ class Qwen2_5_VLVisionZip(lmms):
         self.accelerator = accelerator
         if accelerator.num_processes > 1:
             self._device = torch.device(f"cuda:{accelerator.local_process_index}")
+            # Default to single-device per process for DDP/FSDP; can be overridden via kwargs
             self.device_map = f"cuda:{accelerator.local_process_index}"
         else:
             self._device = torch.device(device)
@@ -90,10 +90,31 @@ class Qwen2_5_VLVisionZip(lmms):
 
         # Prepare model loading arguments
         model_kwargs = {
-            "dtype": torch.bfloat16 if torch.cuda.is_available() else torch.float32,
+            # Use torch_dtype to actually affect model load precision; `dtype` would be ignored
+            "torch_dtype": torch.bfloat16 if torch.cuda.is_available() else torch.float32,
             "device_map": self.device_map,
             "low_cpu_mem_usage": True,
         }
+
+        # Respect explicit overrides provided via kwargs
+        # Common HF from_pretrained knobs: device_map, torch_dtype, max_memory, quantization args, trust_remote_code
+        passthrough_keys = [
+            "device_map",
+            "torch_dtype",
+            "max_memory",
+            "load_in_4bit",
+            "load_in_8bit",
+            "bnb_4bit_quant_type",
+            "bnb_4bit_use_double_quant",
+            "bnb_4bit_compute_dtype",
+            "trust_remote_code",
+            "revision",
+        ]
+        for k in passthrough_keys:
+            if k in kwargs and kwargs[k] is not None:
+                model_kwargs[k] = kwargs[k]
+                if k == "device_map":
+                    self.device_map = kwargs[k]
 
         # Add attention implementation if specified
         if attn_implementation is not None:

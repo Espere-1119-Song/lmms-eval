@@ -29,11 +29,11 @@ USE_GPT_PARSER = False  # whether to use gpt parser from TOMATO's source code, e
 
 if USE_GPT_PARSER:
     eval_logger.info(f"Using GPT parser for TOMATO task. The max iteration is set to {MAX_ITER}. " "If the response is not a valid answer, it will try to use GPT to parse the response.")
-    API_TYPE = os.getenv("API_TYPE", "azure")
+    API_TYPE = os.getenv("API_TYPE", "openai")
     if API_TYPE == "openai":
         endpoint = os.getenv("OPENAI_API_URL", "https://api.openai.com/v1/chat/completions")
         deployment = os.getenv("DEPLOYMENT_NAME", "gpt-4o")
-        subscription_key = os.getenv("OPENAI_API_KEY", "YOUR_API_KEY")
+        subscription_key = os.getenv("OPENAI_API_KEY", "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")
         client = OpenAI(
             api_key=subscription_key,
             api_base=endpoint,
