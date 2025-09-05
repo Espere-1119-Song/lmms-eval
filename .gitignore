@@ -57,3 +57,5 @@ MInference/
 visualize/attention_pattern/attention_map/*
 visualize/attention_sink/attention_sink/*
 Miniconda3-latest-Linux-x86_64.sh
+
+CLAUDE.md
