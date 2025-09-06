@@ -1,5 +1,8 @@
 import math
 import os
+import atexit
+from threading import Lock
+import numpy as np
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -43,6 +46,156 @@ if is_torch_flex_attn_available():
 
 
 logger = logging.get_logger(__name__)
+
+
+# ---------------- NSA Gate Logging (for visualization) ----------------
+_NSA_GATE_LOGGING_ENABLED = bool(int(os.getenv("NSA_LOG_GATES", "0"))) or (os.getenv("NSA_LOG_GATES_PATH") is not None)
+_NSA_GATE_SAVE_PATH = os.getenv("NSA_LOG_GATES_PATH")
+_NSA_GATE_DATA = {
+    "g_cmp": {},  # layer_idx -> np.ndarray of shape (H, S_total)
+    "g_slc": {},
+    "g_swa": {},
+}
+_NSA_GATE_LOCK = Lock()
+_NSA_GATE_LOG_ONCE = bool(int(os.getenv("NSA_LOG_ONCE", "0")))
+_NSA_GATE_ALREADY_LOGGED = False
+
+
+def nsa_gate_logging_enable(enable: bool = True, save_path: Optional[str] = None, reset: bool = False):
+    global _NSA_GATE_LOGGING_ENABLED, _NSA_GATE_SAVE_PATH
+    _NSA_GATE_LOGGING_ENABLED = bool(enable)
+    if save_path is not None:
+        _NSA_GATE_SAVE_PATH = save_path
+    if reset:
+        nsa_gate_logging_reset()
+
+
+def nsa_gate_logging_reset():
+    for k in _NSA_GATE_DATA:
+        _NSA_GATE_DATA[k].clear()
+
+
+def _is_rank0() -> bool:
+    # Try common envs from Accelerate/torchrun/slurm/mpi
+    for key in ("RANK", "LOCAL_RANK", "OMPI_COMM_WORLD_RANK", "SLURM_PROCID"):
+        v = os.getenv(key)
+        if v is not None:
+            try:
+                return int(v) == 0
+            except Exception:
+                return True
+    return True
+
+
+def _nsa_gate_log(layer_idx: int, g_cmp: torch.Tensor, g_slc: torch.Tensor, g_swa: torch.Tensor, mask: Optional[torch.Tensor] = None):
+    if not _NSA_GATE_LOGGING_ENABLED:
+        return
+    # Only collect from rank 0 to avoid multi-process duplication/clobbering
+    if not _is_rank0():
+        return
+    global _NSA_GATE_ALREADY_LOGGED
+    if _NSA_GATE_LOG_ONCE and _NSA_GATE_ALREADY_LOGGED:
+        return
+    # Expect tensors shaped (bsz, q_len, H)
+    with _NSA_GATE_LOCK:
+        for name, g in (("g_cmp", g_cmp), ("g_slc", g_slc), ("g_swa", g_swa)):
+            try:
+                arr_t = g.detach().to(torch.float32).cpu()  # (B, T, H)
+            except Exception:
+                # best effort: convert via numpy
+                arr_np = np.asarray(g)
+                b, t, h = arr_np.shape
+                arr_np = arr_np.reshape(b * t, h)
+                chunk = arr_np.T  # (H, S_chunk)
+                prev = _NSA_GATE_DATA[name].get(layer_idx)
+                if prev is None:
+                    _NSA_GATE_DATA[name][layer_idx] = chunk
+                else:
+                    _NSA_GATE_DATA[name][layer_idx] = np.concatenate([prev, chunk], axis=1)
+                continue
+
+            b, t, h = arr_t.shape
+            # Optional mask to keep only selected positions (e.g., vision tokens)
+            if mask is not None:
+                try:
+                    m = mask.detach().to(torch.bool).cpu().view(b * t)
+                except Exception:
+                    m = None
+            else:
+                m = None
+
+            arr_bt_h = arr_t.view(b * t, h)
+            if m is not None and m.numel() == arr_bt_h.size(0):
+                arr_bt_h = arr_bt_h[m]
+            # Flatten samples along last dimension for correlation later
+            chunk = arr_bt_h.T.numpy()  # (H, S_chunk)
+            prev = _NSA_GATE_DATA[name].get(layer_idx)
+            if prev is None:
+                _NSA_GATE_DATA[name][layer_idx] = chunk
+            else:
+                # concatenate along sample axis
+                _NSA_GATE_DATA[name][layer_idx] = np.concatenate([prev, chunk], axis=1)
+        if _NSA_GATE_LOG_ONCE:
+            _NSA_GATE_ALREADY_LOGGED = True
+
+
+def nsa_gate_logging_dump(save_path: Optional[str] = None):
+    if not _is_rank0():
+        return
+    path = save_path or _NSA_GATE_SAVE_PATH
+    if not path:
+        return
+    with _NSA_GATE_LOCK:
+        # Determine layer count and head count
+        all_layers = set()
+        head_counts = []
+        for gate in ("g_cmp", "g_slc", "g_swa"):
+            for lyr, mat in _NSA_GATE_DATA[gate].items():
+                all_layers.add(lyr)
+                head_counts.append(mat.shape[0])
+        if not all_layers:
+            logger.info("NSA gate logging: no data collected; nothing to save.")
+            return
+        L = max(all_layers) + 1
+        H = max(head_counts) if head_counts else 0
+        # Compute max S across layers for padding
+        S_max = 0
+        for gate in ("g_cmp", "g_slc", "g_swa"):
+            for lyr in range(L):
+                mat = _NSA_GATE_DATA[gate].get(lyr)
+                if mat is not None:
+                    S_max = max(S_max, mat.shape[1])
+
+        def pad_gate(gate_name: str) -> np.ndarray:
+            arr = np.full((L, H, S_max), np.nan, dtype=np.float32)
+            for lyr in range(L):
+                mat = _NSA_GATE_DATA[gate_name].get(lyr)
+                if mat is None:
+                    continue
+                h_l, s_l = mat.shape
+                arr[lyr, :h_l, :s_l] = mat
+            return arr
+
+        data_to_save = {
+            "g_cmp": pad_gate("g_cmp"),
+            "g_slc": pad_gate("g_slc"),
+            "g_swa": pad_gate("g_swa"),
+        }
+
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        np.savez(path, **data_to_save)
+        logger.info(f"NSA gate logging: saved gates to {path} with shapes: "
+                    f"g_cmp={data_to_save['g_cmp'].shape}, g_slc={data_to_save['g_slc'].shape}, g_swa={data_to_save['g_swa'].shape}")
+
+
+@atexit.register
+def _nsa_gate_logging_atexit():
+    # Best-effort auto-dump if enabled and path set
+    if _NSA_GATE_LOGGING_ENABLED and _NSA_GATE_SAVE_PATH and _is_rank0():
+        try:
+            nsa_gate_logging_dump(_NSA_GATE_SAVE_PATH)
+        except Exception as e:
+            logger.warning(f"NSA gate logging failed to save at exit: {e}")
 
 
 class Qwen2_5_VLMLP(nn.Module):
@@ -1159,6 +1312,13 @@ class Qwen2_5_VLMixNSA(Qwen2_5_VLAttention):
         vision_only_gates = torch.where(vision_gate_mask, gates, torch.zeros_like(gates))
         g_cmp, g_slc, g_swa = vision_only_gates.sigmoid().unbind(-1)
 
+        # Log gates for visualization (original head count before expansion)
+        try:
+            # Use is_vision_tokens mask to avoid flooding with text tokens
+            _nsa_gate_log(self.layer_idx, g_cmp, g_slc, g_swa, mask=is_vision_tokens)
+        except Exception:
+            pass
+
         g_cmp_64 = torch.cat([g_cmp, g_cmp, torch.zeros(bsz, q_len, 8, device=g_cmp.device, dtype=g_cmp.dtype)], dim=-1)
         g_slc_64 = torch.cat([g_slc, g_slc, torch.zeros(bsz, q_len, 8, device=g_slc.device, dtype=g_slc.dtype)], dim=-1)
         g_swa_64 = torch.cat([g_swa, g_swa, torch.zeros(bsz, q_len, 8, device=g_swa.device, dtype=g_swa.dtype)], dim=-1)
@@ -1246,6 +1406,12 @@ class Qwen2_5_VLMixNSA(Qwen2_5_VLAttention):
         gates = self.g_proj_2(gate_hidden).view(bsz, q_len, self.num_heads, 3)
         gates = gates / self.gate_temperature
         g_cmp, g_slc, g_swa = gates.sigmoid().unbind(-1)
+        
+        # Log gates for visualization
+        try:
+            _nsa_gate_log(self.layer_idx, g_cmp, g_slc, g_swa)
+        except Exception:
+            pass
         
 
 
@@ -2820,4 +2986,3 @@ class DonerightForConditionalGeneration(Qwen2_5_VLPreTrainedModel, GenerationMix
 
 
 __all__ = ["DonerightForConditionalGeneration", "Qwen2_5_VLModel", "Qwen2_5_VLPreTrainedModel", "Qwen2_5_VLTextModel"]
-

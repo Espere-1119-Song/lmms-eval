@@ -59,4 +59,6 @@ visualize/attention_sink/attention_sink/*
 Miniconda3-latest-Linux-x86_64.sh
 results/
 
+SelfEvolvingAgent/*
+
 CLAUDE.md

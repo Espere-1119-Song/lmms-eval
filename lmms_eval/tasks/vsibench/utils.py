@@ -148,17 +148,16 @@ def vsibench_aggregate_results(results):
         else:
             raise ValueError(f"Unknown question type: {question_type}")
 
-    output["object_rel_direction_accuracy"] = (
-        sum(
-            [
-                output.pop("object_rel_direction_easy_accuracy"),
-                output.pop("object_rel_direction_medium_accuracy"),
-                output.pop("object_rel_direction_hard_accuracy"),
-            ]
-        )
-        / 3.0
-    )
+    # Robust aggregation when some sub-types may be missing (e.g., when limiting dataset size).
+    dir_keys = [
+        "object_rel_direction_easy_accuracy",
+        "object_rel_direction_medium_accuracy",
+        "object_rel_direction_hard_accuracy",
+    ]
+    dir_vals = [output.pop(k) for k in dir_keys if k in output]
+    if len(dir_vals) > 0:
+        output["object_rel_direction_accuracy"] = sum(dir_vals) / float(len(dir_vals))
 
-    output["overall"] = sum([_ for _ in output.values()]) / len(output)
+    output["overall"] = (sum(output.values()) / len(output)) if len(output) > 0 else 0.0
     eval_logger.info(f"Evaluation results: {output}")
     return output

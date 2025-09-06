@@ -52,6 +52,7 @@ AVAILABLE_SIMPLE_MODELS = {
     "phi4_multimodal": "Phi4",
     "qwen2_5_omni": "Qwen2_5_Omni",
     "qwen2_5_vl": "Qwen2_5_VL",
+    "qwen2_5_vl_vscan": "Qwen2_5_VL_VScan",
     "qwen2_5_vl_interleave": "Qwen2_5_VL_Interleave",
     "qwen25_vl_minference": "Qwen2_5_VLMInference",
     "qwen25_vl_xattention": "Qwen2_5_VLxAttention",
