@@ -69,7 +69,6 @@ class Qwen2_5_VL(Qwen2_5_VLSimple):
             texts = [self.processor.apply_chat_template(msg, tokenize=False, add_generation_prompt=True) for msg in batched_messages]
             image_inputs, video_inputs = process_vision_info(batched_messages )
             # Note: fps sampling is already handled by process_vision_info() when fps is set in video_kwargs
-            import pdb; pdb.set_trace()
             inputs = self.processor(text=texts, images=image_inputs, videos=video_inputs, padding=True, return_tensors="pt")
 
             if self.device_map == "auto":

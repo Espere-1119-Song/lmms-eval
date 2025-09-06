@@ -194,8 +194,6 @@ class Qwen2_5_VL(lmms):
     def generate_until(self, requests: List[Instance]) -> List[str]:
         with torch.no_grad():
             res = []
-            import pdb; pdb.set_trace()
-
 
             def _collate(x):
                 # the negative sign on len(toks) sorts descending - this has a few advantages:
@@ -300,7 +298,6 @@ class Qwen2_5_VL(lmms):
                 image_inputs, video_inputs = process_vision_info(batched_messages)
                 # If videos exist, optionally resample them according to fps or max_num_frames
                 if video_inputs is not None:
-                    import pdb; pdb.set_trace()
                     # Extract original video file paths from messages for fps-aware sampling
                     video_paths_per_sample = []
                     for msg in batched_messages:
@@ -363,12 +360,6 @@ class Qwen2_5_VL(lmms):
                                 indices = np.unique(indices)
                             video_inputs[sample_index] = video_inputs[sample_index][indices]
                 inputs = self.processor(text=texts, images=image_inputs, videos=video_inputs, padding=True, return_tensors="pt")
-                print("=== PROCESSOR DEBUG ===")
-                print(f"texts content: {texts[:1] if texts else 'None'}")  # 看第一个text
-                print(f"input_ids type: {type(inputs.input_ids)}")
-                print(f"input_ids dtype: {inputs.input_ids.dtype}")
-                print(f"input_ids shape: {inputs.input_ids.shape}")
-                print(f"input_ids sample values: {inputs.input_ids.flatten()[:10]}")
                 # import pdb; pdb.set_trace()
                 if self.device_map == "auto":
                     inputs = inputs.to("cuda")

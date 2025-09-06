@@ -1984,9 +1984,16 @@ class Qwen2_5_VLForConditionalGeneration(Qwen2_5_VLPreTrainedModel, GenerationMi
                 position_ids = position_ids.add(delta)
                 position_ids = position_ids.unsqueeze(0).expand(3, -1, -1)
         if select_pixel:
-            
-            dominant_num = int(0.65 * attn_logits.size(0))
-            contextual_num = max(int(0.05 * attn_logits.size(0)),1)
+            # Ratios can be overridden via model.config
+            keep_ratio = float(getattr(self.config, "vscan_keep_ratio", 0.65))
+            ctx_ratio = float(getattr(self.config, "vscan_context_ratio", 0.05))
+
+            # Clamp to sane bounds
+            keep_ratio = max(1e-6, min(1.0, keep_ratio))
+            ctx_ratio = max(0.0, min(0.5, ctx_ratio))
+
+            dominant_num = int(keep_ratio * attn_logits.size(0))
+            contextual_num = max(int(ctx_ratio * attn_logits.size(0)), 1)
             topk_values, topk_indices = torch.topk(attn_logits, dominant_num)
 
             mask = torch.zeros_like(attn_logits, dtype=torch.bool)
