@@ -56,6 +56,7 @@ ckpt/
 MInference/
 visualize/attention_pattern/attention_map/*
 visualize/attention_sink/attention_sink/*
+visualize/gate_corr_all_layers/*
 Miniconda3-latest-Linux-x86_64.sh
 results/
 
