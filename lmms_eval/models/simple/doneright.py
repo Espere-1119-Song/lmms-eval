@@ -52,11 +52,15 @@ class DoneRight(lmms):
         system_prompt: Optional[str] = "You are a helpful assistant.",
         interleave_visuals: Optional[bool] = False,
         reasoning_prompt: Optional[str] = None,
+        video_decode_backend: Optional[str] = None,
         **kwargs,
     ) -> None:
         super().__init__()
-        # Do not use kwargs for now
-        assert kwargs == {}, f"Unexpected kwargs: {kwargs}"
+        # Allow optional backend hint for compatibility with other models' args
+        self.video_decode_backend = video_decode_backend
+        # Ignore any other unknown kwargs but keep a hard check to avoid silent misconfigurations
+        if kwargs:
+            raise AssertionError(f"Unexpected kwargs: {kwargs}")
 
         # Validate attention implementation
         valid_attn_implementations = [None, "flash_attention_2", "sdpa", "eager"]

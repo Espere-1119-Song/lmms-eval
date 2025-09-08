@@ -83,6 +83,7 @@ def simple_evaluate(
     distributed_executor_backend: str = "accelerate",
     cli_args=None,
     force_simple: bool = False,
+    continue_on_error: bool = False,
 ):
     """Instantiate and evaluate a model on a list of tasks.
 
@@ -281,6 +282,7 @@ def simple_evaluate(
         distributed_executor_backend=distributed_executor_backend,
         cli_args=cli_args,
         eval_server_launcher=eval_launcher,
+        continue_on_error=continue_on_error,
     )
 
     if global_rank == 0:
@@ -344,6 +346,7 @@ def evaluate(
     distributed_executor_backend: str = "accelerate",
     eval_server_launcher: Optional[Union[str, Callable]] = None,
     cli_args=None,
+    continue_on_error: bool = False,
 ):
     """Instantiate and evaluate a model on a list of tasks.
 
@@ -498,11 +501,23 @@ def evaluate(
                 cloned_reqs.extend([req] * req.repeats)
 
         # run requests through model
-        resps = getattr(lm, reqtype)(cloned_reqs)  # Choiszt run generate until
-
-        # put responses from model into a list of length K for each request.
-        for x, req in zip(resps, cloned_reqs):
-            req.resps.append(x)
+        try:
+            resps = getattr(lm, reqtype)(cloned_reqs)  # batch inference
+            for x, req in zip(resps, cloned_reqs):
+                req.resps.append(x)
+        except Exception as e:
+            if not continue_on_error:
+                raise
+            eval_logger.warning(f"Batch {reqtype} failed with error: {e}. Falling back to per-sample execution and skipping failures.")
+            # Fallback: try each request individually so we can skip the bad ones
+            for req in cloned_reqs:
+                try:
+                    single_resp = getattr(lm, reqtype)([req])
+                    req.resps.append(single_resp[0])
+                except Exception as se:
+                    eval_logger.warning(f"Skipping one {reqtype} request due to error: {se}")
+                    # Ensure downstream filters have something to process
+                    req.resps.append("")
 
         if world_size > 1:
             if distributed_executor_backend == "accelerate":
@@ -552,7 +567,14 @@ def evaluate(
             pbar = tqdm(total=total_docs, desc=f"Postprocessing", disable=(RANK != 0))
             for doc_id, doc in doc_iterator:
                 requests = instances_by_doc_id[doc_id]
-                metrics = task.process_results(doc, [req.filtered_resps[filter_key] for req in requests])
+                try:
+                    metrics = task.process_results(doc, [req.filtered_resps[filter_key] for req in requests])
+                except Exception as e:
+                    if not continue_on_error:
+                        raise
+                    eval_logger.warning(f"process_results failed on doc_id={doc_id} with error: {e}. Skipping sample.")
+                    pbar.update(1)
+                    continue
                 if log_samples:
                     target = task.doc_to_target(doc)
                     saved_doc = {}
