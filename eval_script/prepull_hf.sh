@@ -6,7 +6,7 @@ set -euo pipefail
 #   bash tools/prepull_hf_min.sh                # uses $HF_HOME or default cache
 #   bash tools/prepull_hf_min.sh "/path/to/hf"  # override cache dir
 
-CACHE_DIR="${1:-${HF_HOME:-$HOME/.cache/huggingface}}"
+CACHE_DIR="${1:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache/huggingface}}}"
 LOCAL_ROOT="$CACHE_DIR"
 
 export HF_HOME="$CACHE_DIR"
@@ -14,12 +14,12 @@ export HF_HUB_ENABLE_HF_TRANSFER="${HF_HUB_ENABLE_HF_TRANSFER:-1}"
 
 # Edit this list if you need to change datasets.
 DATASETS=(
-  "MLVU/MVLU"
-  "longvideobench/LongVideoBench"
-  "nyu-visionx/VSI-Bench"
-  "Apollo-LMMs/LongTimeScope"
-  "Apollo-LMMs/TimeScope"
-  "yale-nlp/TOMATO"
+  "nyu-visionx/VSI-Bench"          # vsibench
+  "longvideobench/LongVideoBench"  # longvideobench_val_v
+  "sy1998/MLVU_Test"               # mlvu_test
+  "Apollo-LMMs/TimeScope"          # timescope
+  "Apollo-LMMs/LongTimeScope2"     # longtimescope
+  "lmms-lab/TOMATO"                # tomato
 )
 
 dl() {
