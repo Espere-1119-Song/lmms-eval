@@ -1,0 +1,123 @@
+{
+  "results": {
+    "timescope": {
+      "alias": "timescope",
+      "timescope_perception_score,none": 36.733333333333334,
+      "timescope_perception_score_stderr,none": "N/A"
+    }
+  },
+  "group_subtasks": {
+    "timescope": []
+  },
+  "configs": {
+    "timescope": {
+      "task": "timescope",
+      "dataset_path": "Apollo-LMMs/TimeScope",
+      "dataset_kwargs": {
+        "token": true
+      },
+      "test_split": "test",
+      "full_docs": false,
+      "process_results_use_image": false,
+      "doc_to_visual": "<function timescope_doc_to_visual at 0x7b59c1eec540>",
+      "doc_to_text": "input",
+      "doc_to_target": "answer",
+      "process_results": "<function timescope_process_results at 0x7b59c1eecb80>",
+      "description": "",
+      "target_delimiter": " ",
+      "fewshot_delimiter": "\n\n",
+      "num_fewshot": 0,
+      "metric_list": [
+        {
+          "metric": "timescope_perception_score",
+          "aggregation": "<function timescope_aggregate_results at 0x7b59c1eed1c0>",
+          "higher_is_better": true
+        }
+      ],
+      "output_type": "generate_until",
+      "generation_kwargs": {
+        "max_new_tokens": 16,
+        "temperature": 0.0,
+        "top_p": 1.0,
+        "num_beams": 1,
+        "do_sample": false,
+        "until": [
+          "\n\n"
+        ]
+      },
+      "repeats": 1,
+      "should_decontaminate": false,
+      "metadata": [
+        {
+          "version": 0.0
+        }
+      ],
+      "lmms_eval_specific_kwargs": {
+        "default": {
+          "pre_prompt": "",
+          "post_prompt": "\nAnswer with the option's letter from the given choices directly."
+        },
+        "gpt4v": {
+          "pre_prompt": "",
+          "post_prompt": "Answer the question with A, B, C, or D."
+        },
+        "llava_vid": {
+          "pre_prompt": "",
+          "post_prompt": "The best answer is:"
+        },
+        "xcomposer2_4khd": {
+          "pre_prompt": "[UNUSED_TOKEN_146]user\n",
+          "post_prompt": " Answer this question with A, B, C, or D.[UNUSED_TOKEN_145]\n[UNUSED_TOKEN_146]assistant\n"
+        },
+        "pre_prompt": "",
+        "post_prompt": "\nAnswer with the option's letter from the given choices directly."
+      }
+    }
+  },
+  "versions": {
+    "timescope": "Yaml"
+  },
+  "n-shot": {
+    "timescope": 0
+  },
+  "higher_is_better": {
+    "timescope": {
+      "timescope_perception_score": true
+    }
+  },
+  "n-samples": {
+    "timescope": {
+      "original": 1500,
+      "effective": 1500
+    }
+  },
+  "config": {
+    "model": "doneright",
+    "model_args": "pretrained=ckpt/mixnsa/checkpoint-17800,max_pixels=50176,interleave_visuals=False,fps=4,attn_implementation=flash_attention_2,video_decode_backend=decord",
+    "batch_size": "1",
+    "batch_sizes": [],
+    "device": null,
+    "use_cache": null,
+    "limit": null,
+    "bootstrap_iters": 100000,
+    "gen_kwargs": "",
+    "random_seed": 0,
+    "numpy_seed": 1234,
+    "torch_seed": 1234,
+    "fewshot_seed": 1234
+  },
+  "git_hash": "6625e7c",
+  "date": "20250908_195230",
+  "task_hashes": {},
+  "model_source": "doneright",
+  "model_name": "ckpt/mixnsa/checkpoint-17800",
+  "model_name_sanitized": "mixnsa__checkpoint-17800",
+  "system_instruction": null,
+  "system_instruction_sha": null,
+  "fewshot_as_multiturn": false,
+  "chat_template": null,
+  "chat_template_sha": null,
+  "start_time": 583327.849719211,
+  "end_time": 598316.183723448,
+  "total_evaluation_time_seconds": "14988.334004236967"
+}

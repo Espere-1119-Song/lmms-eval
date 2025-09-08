@@ -4,9 +4,9 @@
 # Modify the paths below to match your video file
 
 # Configuration - MODIFY THESE PATHS
-VIDEO_PATH="6H6nCpGW1nU.mp4"  # Change this to your video path
+VIDEO_PATH="visualize/6H6nCpGW1nU.mp4"  # Change this to your video path
 QUESTION="What formulas and mathematical concepts are shown in this video?"
-MAX_FRAMES=300
+MAX_FRAMES=10
 OUTPUT_DIR="visualize/attention_pattern/attention_map/long"  # Change this to your desired output path
 MODEL_PATH="Qwen/Qwen2.5-VL-7B-Instruct"  # Change this to your model path
 MAX_PIXELS=50176  # Change this to your desired max pixels per image

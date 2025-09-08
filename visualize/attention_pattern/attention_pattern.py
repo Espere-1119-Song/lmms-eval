@@ -2,16 +2,63 @@ import torch
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
+from matplotlib.colors import LinearSegmentedColormap
 from transformers import AutoProcessor, AutoTokenizer
-from lmms_eval.models.qwen25_vl.modeling_qwen2_5_vl import Qwen2_5_VLForConditionalGeneration
-import cv2
+import sys
 import os
+
+# Add project root to Python path
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
+
+# Set up the module hierarchy for proper relative imports
+import importlib
+import importlib.util
+
+# First ensure the parent packages exist in sys.modules
+if 'lmms_eval' not in sys.modules:
+    sys.modules['lmms_eval'] = importlib.import_module('lmms_eval')
+if 'lmms_eval.models' not in sys.modules:
+    sys.modules['lmms_eval.models'] = importlib.import_module('lmms_eval.models')
+if 'lmms_eval.models.qwen25_vl' not in sys.modules:
+    sys.modules['lmms_eval.models.qwen25_vl'] = importlib.import_module('lmms_eval.models.qwen25_vl')
+
+# Now import the model
+# from lmms_eval.models.qwen25_vl.modeling_qwen2_5_vl import DonerightForConditionalGeneration
+from transformers import Qwen2_5_VLForConditionalGeneration
+import cv2
 import warnings
 import gc
 from typing import List, Union, Tuple
 from PIL import Image
-from typing import List, Union, Tuple
 warnings.filterwarnings("ignore")
+
+# UCSD Color Scheme
+UCSD_COLORS = {
+    'navy': '#182B49',
+    'blue': '#00629B', 
+    'yellow': '#FFCD00',
+    'gold': '#C69214',
+    'turquoise': '#00C6D7',
+    'magenta': '#D462AD',
+    'sand': '#F5F0E6',
+    'citron': '#F3E500',
+    'orange': '#FC8900',
+    'green': '#6E963B'
+}
+
+# Create UCSD colormap for attention visualization
+def create_ucsd_colormap():
+    """Create a custom UCSD colormap for attention visualization"""
+    # Better color transition: Navy -> Blue -> Yellow -> Gold (no turquoise)
+    colors = [UCSD_COLORS['navy'], UCSD_COLORS['blue'], UCSD_COLORS['yellow'], UCSD_COLORS['gold']]
+    n_bins = 256
+    ucsd_cmap = LinearSegmentedColormap.from_list('ucsd', colors, N=n_bins)
+    return ucsd_cmap
+
+# Global UCSD colormap
+UCSD_CMAP = create_ucsd_colormap()
 
 class QwenAttentionExtractor:
     def __init__(self, model_name="Qwen/Qwen2.5-VL-7B-Instruct", max_pixels=50176):
@@ -34,9 +81,10 @@ class QwenAttentionExtractor:
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
         
         print(f"Model loaded successfully!")
-        # Access layers through the language model component 
-        self.num_layers = len(self.model.model.layers)
-        self.num_heads = self.model.model.layers[0].self_attn.num_heads
+        
+        # Access layers through the language model component - transformers Qwen2.5-VL structure
+        self.num_layers = len(self.model.model.language_model.layers)
+        self.num_heads = self.model.model.language_model.layers[0].self_attn.num_heads
         print(f"Model has {self.num_layers} layers")
         print(f"Each layer has {self.num_heads} attention heads")
     
@@ -130,20 +178,23 @@ class QwenAttentionExtractor:
         # Prepare multi-modal input using standard Qwen2.5-VL format
         print(f"Processing {len(images)} frames with question: '{question}'")
         
-        # Create messages in the format expected by Qwen2.5-VL
+        # For transformers Qwen2.5-VL, process each image separately and combine
+        # Create messages with individual images instead of video format
+        content = []
+        for i, img in enumerate(images):
+            content.append({
+                "type": "image",
+                "image": img
+            })
+        content.append({
+            "type": "text",
+            "text": f"These are {len(images)} frames from a video. {question}"
+        })
+        
         messages = [
             {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "video",
-                        "video": images  # List of PIL images for video
-                    },
-                    {
-                        "type": "text", 
-                        "text": question
-                    }
-                ]
+                "role": "user", 
+                "content": content
             }
         ]
         
@@ -152,11 +203,10 @@ class QwenAttentionExtractor:
             messages, tokenize=False, add_generation_prompt=True
         )
         
-        # Process the input
+        # Process the input - pass all images at once
         inputs = self.processor(
             text=[text],
             images=images,
-            videos=None,
             padding=True,
             return_tensors="pt"
         )
@@ -192,24 +242,21 @@ class QwenAttentionExtractor:
                 layer_attention = attentions[layer_idx][0]  # First batch item
                 num_heads = layer_attention.shape[0]
                 
-                # Select 2 representative heads from each layer
-                head_indices = [num_heads // 4, 3 * num_heads // 4]  # 25% and 75% positions
-                
-                for head_idx in head_indices:
-                    if head_idx < num_heads:
-                        head_attention = layer_attention[head_idx].float().cpu().numpy()
-                        
-                        attention_maps.append({
-                            'attention': head_attention,
-                            'layer': layer_idx + 1,
-                            'head': head_idx + 1,
-                            'original_layer_idx': layer_idx,
-                            'original_head_idx': head_idx,
-                            'num_frames': len(images),
-                            'question': question,
-                            'input_type': 'video',
-                            'tokens_per_frame': (actual_length - len(question.split())) // len(images)
-                        })
+                # Extract ALL heads from each layer
+                for head_idx in range(num_heads):
+                    head_attention = layer_attention[head_idx].float().cpu().numpy()
+                    
+                    attention_maps.append({
+                        'attention': head_attention,
+                        'layer': layer_idx + 1,
+                        'head': head_idx + 1,
+                        'original_layer_idx': layer_idx,
+                        'original_head_idx': head_idx,
+                        'num_frames': len(images),
+                        'question': question,
+                        'input_type': 'video',
+                        'tokens_per_frame': (actual_length - len(question.split())) // len(images)
+                    })
         else:
             # Original mode: Select 4 layers and 4 heads from each
             layer_indices = np.linspace(0, len(attentions) - 1, 4, dtype=int)
@@ -263,51 +310,54 @@ class QwenAttentionExtractor:
         for layer_num, layer_attention_maps in layers_data.items():
             num_heads = len(layer_attention_maps)
             
-            # Create figure for this layer
-            fig, axes = plt.subplots(2, max(1, num_heads // 2), figsize=(5 * max(1, num_heads // 2), 10))
-            if num_heads == 1:
-                axes = [axes]
-            elif num_heads == 2:
-                axes = axes.flatten() if hasattr(axes, 'flatten') else [axes]
-            else:
-                axes = axes.flatten()
+            # Create figure for this layer with 4x7 grid
+            rows = 4
+            cols = 7
+            fig, axes = plt.subplots(rows, cols, figsize=(3.5*cols, 2.5*rows))
             
-            # Adjust figure size for better visualization
-            fig.set_size_inches(4 * max(1, num_heads // 2), 8)
+            # Ensure axes is always a 2D array for 4x7 grid
+            axes = axes.reshape(rows, cols)
             
             for idx, att_map in enumerate(layer_attention_maps):
-                if idx >= len(axes):
+                if idx >= rows * cols:
                     break
                     
-                ax = axes[idx]
+                row = idx // cols
+                col = idx % cols
+                ax = axes[row, col]
                 attention_matrix = att_map['attention']
                 
                 # Use log scaling for better visualization
                 log_attention = np.log(attention_matrix + 1e-10)
                 
-                im = ax.imshow(log_attention, cmap='viridis', aspect='auto')
-                ax.set_title(f"Layer {layer_num}, Head {att_map['head']}\n"
-                           f"Shape: {attention_matrix.shape}", fontsize=10)
+                im = ax.imshow(log_attention, cmap=UCSD_CMAP, aspect='auto')
+                ax.set_title(f"Head {att_map['head']}", fontsize=10)
                 ax.set_xlabel("Key Position")
                 ax.set_ylabel("Query Position")
                 
-                # Add colorbar
-                plt.colorbar(im, ax=ax, shrink=0.6)
+                # Store the image for colorbar (will add one global colorbar later)
+                if idx == 0:
+                    colorbar_im = im
             
             # Hide unused subplots
-            for idx in range(len(layer_attention_maps), len(axes)):
-                axes[idx].set_visible(False)
+            for idx in range(len(layer_attention_maps), rows * cols):
+                row = idx // cols
+                col = idx % cols
+                axes[row, col].set_visible(False)
             
-            # Set overall title
+            # Set overall title (centered over the image grid area, not including colorbar)
             fig.suptitle(
-                f"Layer {layer_num} - All {num_heads} Attention Heads\n"
-                f"Video: {max_frames} frames, Question: '{question[:50]}...' \n"
-                f"All {num_heads} attention heads from Layer {layer_num} of Qwen2.5-VL-7B-Instruct.\n"
-                f"Each head shows attention patterns across {seq_length:,} tokens.",
-                fontsize=12, y=0.95
+                f"Layer {layer_num}",
+                fontsize=16, y=0.98, x=0.425, ha='center'
             )
             
+            # Adjust layout with space for title and colorbar
             plt.tight_layout()
+            plt.subplots_adjust(top=0.92, right=0.85)
+            
+            # Add single global colorbar (thinner and closer to images)
+            cbar = fig.colorbar(colorbar_im, ax=axes.ravel().tolist(), 
+                               shrink=0.6, aspect=30, pad=0.01)
             
             # Save the figure for this layer
             save_path = f'{output_dir}/layer_{layer_num:02d}_all_heads.png'
@@ -423,19 +473,36 @@ class QwenAttentionExtractor:
         elif images is None:
             raise ValueError("Must provide either video_path or images")
         
+        # For transformers compatibility - process multiple images as individual images
+        content = []
+        if len(images) > 1:
+            # Multiple images - add each separately
+            for img in images:
+                content.append({
+                    "type": "image",
+                    "image": img
+                })
+            content.append({
+                "type": "text",
+                "text": f"These are {len(images)} frames. {question}"
+            })
+        else:
+            # Single image
+            content = [
+                {
+                    "type": "image",
+                    "image": images[0]
+                },
+                {
+                    "type": "text", 
+                    "text": question
+                }
+            ]
+        
         messages = [
             {
                 "role": "user",
-                "content": [
-                    {
-                        "type": "video" if video_path else "image",
-                        "video" if video_path else "image": images if len(images) > 1 else images[0]
-                    },
-                    {
-                        "type": "text", 
-                        "text": question
-                    }
-                ]
+                "content": content
             }
         ]
         
@@ -511,20 +578,36 @@ class QwenAttentionExtractor:
         elif images is None:
             raise ValueError("Either video_path or images must be provided")
         
-        # Create messages in the format expected by Qwen2.5-VL
+        # Create messages compatible with transformers Qwen2.5-VL
+        content = []
+        if len(images) > 1:
+            # Multiple images - add each separately
+            for img in images:
+                content.append({
+                    "type": "image",
+                    "image": img
+                })
+            content.append({
+                "type": "text",
+                "text": f"These are {len(images)} frames. {question}"
+            })
+        else:
+            # Single image
+            content = [
+                {
+                    "type": "image",
+                    "image": images[0]
+                },
+                {
+                    "type": "text", 
+                    "text": question
+                }
+            ]
+        
         messages = [
             {
                 "role": "user",
-                "content": [
-                    {
-                        "type": "video" if video_path else "image",
-                        "video" if video_path else "image": images if len(images) > 1 else images[0]
-                    },
-                    {
-                        "type": "text", 
-                        "text": question
-                    }
-                ]
+                "content": content
             }
         ]
         
@@ -640,7 +723,7 @@ class QwenAttentionExtractor:
             # Use log scaling for better visualization
             log_attention = np.log(attention_matrix + 1e-10)
             
-            im = ax.imshow(log_attention, cmap='viridis', aspect='auto')
+            im = ax.imshow(log_attention, cmap=UCSD_CMAP, aspect='auto')
             
             ax.set_title(f"Layer {att_map['layer']}, Head {att_map['head']}\n"
                         f"Shape: {attention_matrix.shape}", fontsize=10)
@@ -671,23 +754,18 @@ class QwenAttentionExtractor:
         return fig
 
     def plot_all_heads_attention(self, attention_maps: List[dict], seq_length: int, layer_num: int):
-        """Plot ALL attention heads from a specific layer in a comprehensive grid"""
+        """Plot ALL attention heads from a specific layer in a 4x7 grid"""
         num_heads = len(attention_maps)
         
-        # Determine grid size (try to make it roughly square)
-        cols = int(np.ceil(np.sqrt(num_heads)))
-        rows = int(np.ceil(num_heads / cols))
+        # Fixed grid: 4 rows, 7 columns for 28 heads
+        rows = 4
+        cols = 7
         
         # Create larger figure for comprehensive view
-        fig, axes = plt.subplots(rows, cols, figsize=(4*cols, 3*rows))
+        fig, axes = plt.subplots(rows, cols, figsize=(3.5*cols, 2.5*rows))
         
-        # Handle single subplot case
-        if rows == 1 and cols == 1:
-            axes = np.array([[axes]])
-        elif rows == 1:
-            axes = axes.reshape(1, -1)
-        elif cols == 1:
-            axes = axes.reshape(-1, 1)
+        # Ensure axes is always a 2D array for 4x7 grid
+        axes = axes.reshape(rows, cols)
         
         for i, att_map in enumerate(attention_maps):
             row = i // cols
@@ -699,7 +777,7 @@ class QwenAttentionExtractor:
             # Use log scaling for better visualization
             log_attention = np.log(attention_matrix + 1e-10)
             
-            im = ax.imshow(log_attention, cmap='viridis', aspect='auto')
+            im = ax.imshow(log_attention, cmap=UCSD_CMAP, aspect='auto')
             
             ax.set_title(f"Head {att_map['head']}", fontsize=10)
             ax.set_xlabel("Key Position", fontsize=8)
@@ -708,8 +786,9 @@ class QwenAttentionExtractor:
             # Smaller tick labels
             ax.tick_params(axis='both', which='major', labelsize=6)
             
-            # Add colorbar
-            plt.colorbar(im, ax=ax, shrink=0.8)
+            # Store the image for colorbar (will add one global colorbar later)
+            if i == 0:
+                colorbar_im = im
         
         # Hide unused subplots
         for i in range(num_heads, rows * cols):
@@ -717,29 +796,16 @@ class QwenAttentionExtractor:
             col = i % cols
             axes[row, col].set_visible(False)
         
-        # Set overall title with comprehensive information
-        input_type = attention_maps[0]['input_type']
-        if input_type == 'video':
-            title = f"Layer {layer_num} - All {num_heads} Attention Heads\n" \
-                   f"Video Analysis: {attention_maps[0]['num_frames']} frames\n" \
-                   f"Question: '{attention_maps[0]['question'][:60]}...'\n" \
-                   f"Multi-modal attention patterns from Qwen2.5-VL-7B processing video+question input.\n" \
-                   f"Each subplot shows one attention head's {seq_length:,}-token sequence attention."
-        elif input_type == 'image':
-            title = f"Layer {layer_num} - All {num_heads} Attention Heads\n" \
-                   f"Single Image Analysis\n" \
-                   f"Question: '{attention_maps[0]['question'][:60]}...'\n" \
-                   f"All {num_heads} attention heads from Layer {layer_num} of Qwen2.5-VL-7B-Instruct.\n" \
-                   f"All {num_heads} attention heads from Layer {layer_num} of Qwen2.5-VL-7B-Instruct.\n" \
-                   f"Each subplot shows one attention head's {seq_length:,}-token sequence attention."
-        else:
-            title = f"Layer {layer_num} - All {num_heads} Attention Heads\n" \
-                   f"Real attention patterns extracted from Qwen2.5-VL-7B-Instruct processing {seq_length:,} token sequence.\n" \
-                   f"Each subplot shows one attention head from layer {layer_num}."
+        # Set overall title (centered over the image grid area, not including colorbar)
+        fig.suptitle(f"Layer {layer_num}", fontsize=16, y=0.98, x=0.425, ha='center')
         
-        fig.suptitle(title, fontsize=12, y=0.98)
+        # Adjust layout with space for title and colorbar
         plt.tight_layout()
-        plt.subplots_adjust(top=0.88, bottom=0.15, right=0.9)
+        plt.subplots_adjust(top=0.92, right=0.85)
+        
+        # Add single global colorbar (thinner and closer to images)
+        cbar = fig.colorbar(colorbar_im, ax=axes.ravel().tolist(), 
+                           shrink=0.6, aspect=30, pad=0.01)
         
         return fig
 
@@ -1135,10 +1201,11 @@ def main():
             print("  python attention_pattern.py --all-heads 14 image /path/to/image.jpg 'Question?'")
             print("")
             print("New Feature:")
-            print("  --all-layers: Analyze ALL 28 layers (2 heads per layer) instead of just 4 selected layers")
+            print("  --all-layers: Analyze ALL 28 layers (all 28 heads per layer) instead of just 4 selected layers")
             print("")
             print("Features:")
-            print("  - Uses log-scaled viridis colormap for better attention visualization")
+            print("  - Uses log-scaled UCSD colormap (Navy→Blue→Yellow→Gold) for attention visualization")
+            print("  - Each layer shows all 28 attention heads in a 4x7 grid layout")
             print("  - Standard Qwen2.5-VL processing with configurable max_pixels")
             print("  - --all-heads: Shows ALL attention heads from a specific layer (0-27)")
             print("  - --all-layers: Shows representative heads from ALL layers")
