@@ -14,7 +14,7 @@ export HF_HUB_ENABLE_HF_TRANSFER="${HF_HUB_ENABLE_HF_TRANSFER:-1}"
 
 # Edit this list if you need to change datasets.
 DATASETS=(
-  "nyu-visionx/VSI-Bench"          # vsibench
+  # "nyu-visionx/VSI-Bench"          # vsibench
   "longvideobench/LongVideoBench"  # longvideobench_val_v
   "sy1998/MLVU_Test"               # mlvu_test
   "Apollo-LMMs/TimeScope"          # timescope

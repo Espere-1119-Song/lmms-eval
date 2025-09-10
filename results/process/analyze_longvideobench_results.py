@@ -99,5 +99,5 @@ def analyze_longvideobench_results(samples_file):
     return subset_scores, overall_accuracy
 
 if __name__ == "__main__":
-    samples_file = "results/sft_flash/v2-20250818-063019__checkpoint-14600/20250829_150102_samples_longvideobench_val_v.jsonl"
+    samples_file = "results/qwen25_vl_xattention/1fps/Qwen__Qwen2.5-VL-7B-Instruct/20250910_101908_samples_longvideobench_val_v.jsonl"
     analyze_longvideobench_results(samples_file)
