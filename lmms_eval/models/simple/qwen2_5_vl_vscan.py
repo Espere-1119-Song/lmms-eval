@@ -79,7 +79,7 @@ class Qwen2_5_VL_VScan(lmms):
         use_cache: bool = True,
         attn_implementation: Optional[str] = None,
         min_pixels: int = 256 * 28 * 28,
-        max_pixels: int = 1605632,
+        max_pixels: int = 100352,
         max_num_frames: int = 32,
         system_prompt: Optional[str] = "You are a helpful assistant.",
         interleave_visuals: Optional[bool] = False,
@@ -250,6 +250,7 @@ class Qwen2_5_VL_VScan(lmms):
                             "video": v,
                             "max_pixels": self.max_pixels,
                             "min_pixels": self.min_pixels,
+                            "max_frames": self.max_num_frames,
                         }
                     )
                 else:
