@@ -250,11 +250,34 @@ class Qwen2_5_VL(lmms):
                     if visual_list[i] is not None:
                         for visual in visual_list[i]:
                             if isinstance(visual, str) and visual.endswith((".mp4", ".avi", ".mov")):  # Video file
-                                vr = decord.VideoReader(visual)
-                                first_frame = vr[0].asnumpy()
-                                height, width = first_frame.shape[:2]
-                                # max_pixels = height * width
-                                processed_visuals.append({"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames})
+                                try:
+                                    vr = decord.VideoReader(visual)
+                                    first_frame = vr[0].asnumpy()
+                                    height, width = first_frame.shape[:2]
+                                    # max_pixels = height * width
+                                    processed_visuals.append({"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames})
+                                except Exception as e:
+                                    if "EOF" in str(e) or "DECORDError" in str(e):
+                                        # Handle EOF errors by using available frames
+                                        print(f"Warning: Video {visual} has EOF issues, using available frames...")
+                                        try:
+                                            vr = decord.VideoReader(visual)
+                                            # Try to get any available frame instead of the first one
+                                            if len(vr) > 0:
+                                                # Get the middle frame or last available frame
+                                                frame_idx = min(len(vr) // 2, len(vr) - 1)
+                                                first_frame = vr[frame_idx].asnumpy()
+                                                height, width = first_frame.shape[:2]
+                                                processed_visuals.append({"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames})
+                                            else:
+                                                print(f"Error: Video {visual} has no readable frames, skipping...")
+                                                continue
+                                        except Exception as inner_e:
+                                            print(f"Error: Unable to read video {visual}: {inner_e}, skipping...")
+                                            continue
+                                    else:
+                                        # Re-raise other types of errors
+                                        raise
                             elif isinstance(visual, Image.Image):  # Handle both single and multiple images
                                 base64_image = visual.convert("RGB")
                                 buffer = BytesIO()

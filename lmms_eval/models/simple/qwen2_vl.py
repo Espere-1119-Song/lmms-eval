@@ -263,7 +263,24 @@ class Qwen2_VL(lmms):
                             else:
                                 eval_logger.warning(f"Skipping empty video: {visual}")
                         except Exception as e:
-                            eval_logger.error(f"Failed to process video {visual}: {e}")
+                            if "EOF" in str(e) or "DECORDError" in str(e):
+                                # Handle EOF errors by using available frames
+                                eval_logger.warning(f"Video {visual} has EOF issues, using available frames...")
+                                try:
+                                    vr = decord.VideoReader(visual)
+                                    # Try to get any available frame instead of the first one
+                                    if len(vr) > 0:
+                                        # Get the middle frame or last available frame
+                                        frame_idx = min(len(vr) // 2, len(vr) - 1)
+                                        first_frame = vr[frame_idx].asnumpy()
+                                        height, width = first_frame.shape[:2]
+                                        processed_visuals.append({"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames})
+                                    else:
+                                        eval_logger.error(f"Video {visual} has no readable frames, skipping...")
+                                except Exception as inner_e:
+                                    eval_logger.error(f"Unable to read video {visual}: {inner_e}, skipping...")
+                            else:
+                                eval_logger.error(f"Failed to process video {visual}: {e}")
                     elif isinstance(visual, Image.Image):  # Handle PIL Image
                         try:
                             base64_image = visual.convert("RGB")

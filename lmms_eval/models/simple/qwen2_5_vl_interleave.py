@@ -299,11 +299,34 @@ class Qwen2_5_VL_Interleave(lmms):
                             # with open("alb.json", "w") as f:
                             #     json.dump(message, f, indent=4)
                         else:
-                            vr = decord.VideoReader(visual)
-                            first_frame = vr[0].asnumpy()
-                            height, width = first_frame.shape[:2]
-                            # max_pixels = height * width
-                            message.append({"role": "user", "content": [{"type": "video", "video": visual, "max_pixels": self.max_pixels}, {"type": "text", "text": context}]})
+                            try:
+                                vr = decord.VideoReader(visual)
+                                first_frame = vr[0].asnumpy()
+                                height, width = first_frame.shape[:2]
+                                # max_pixels = height * width
+                                message.append({"role": "user", "content": [{"type": "video", "video": visual, "max_pixels": self.max_pixels}, {"type": "text", "text": context}]})
+                            except Exception as e:
+                                if "EOF" in str(e) or "DECORDError" in str(e):
+                                    # Handle EOF errors by using available frames
+                                    print(f"Warning: Video {visual} has EOF issues, using available frames...")
+                                    try:
+                                        vr = decord.VideoReader(visual)
+                                        # Try to get any available frame instead of the first one
+                                        if len(vr) > 0:
+                                            # Get the middle frame or last available frame
+                                            frame_idx = min(len(vr) // 2, len(vr) - 1)
+                                            first_frame = vr[frame_idx].asnumpy()
+                                            height, width = first_frame.shape[:2]
+                                            message.append({"role": "user", "content": [{"type": "video", "video": visual, "max_pixels": self.max_pixels}, {"type": "text", "text": context}]})
+                                        else:
+                                            print(f"Error: Video {visual} has no readable frames, skipping...")
+                                            continue
+                                    except Exception as inner_e:
+                                        print(f"Error: Unable to read video {visual}: {inner_e}, skipping...")
+                                        continue
+                                else:
+                                    # Re-raise other types of errors
+                                    raise
                     elif isinstance(visual, Image.Image):  # Single image
                         base64_image = visual.convert("RGB")
                         buffer = BytesIO()
