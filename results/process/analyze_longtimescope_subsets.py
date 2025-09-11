@@ -67,5 +67,5 @@ def analyze_longtimescope_subsets(samples_file):
     return category2score
 
 if __name__ == "__main__":
-    samples_file = "results/sparse/qwen25_vl_xattention/1fps/cc594898137f460bfe9f0759e9844b3ce807cfb5__/20250911_023832_samples_longtimescope.jsonl"
+    samples_file = "results/sparse/qwen25_vl_flexprefill/1fps/Qwen__Qwen2.5-VL-7B-Instruct/20250912_024227_samples_longtimescope.jsonl"
     analyze_longtimescope_subsets(samples_file)
