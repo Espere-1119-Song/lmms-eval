@@ -346,7 +346,10 @@ class Qwen2_5_VLMMInference(lmms):
                     if visual_list[i] is not None:
                         for visual in visual_list[i]:
                             if isinstance(visual, str) and visual.lower().endswith((".mp4", ".avi", ".mov", ".mkv")):
-                                processed_visuals.append({"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames})
+                                video_entry = {"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames}
+                                if hasattr(self, 'fps') and self.fps is not None:
+                                    video_entry["fps"] = float(self.fps)
+                                processed_visuals.append(video_entry)
                             elif isinstance(visual, Image.Image):
                                 processed_visuals.append({"type": "image", "image": visual.convert("RGB"), "max_pixels": self.max_pixels, "min_pixels": self.min_pixels})
 

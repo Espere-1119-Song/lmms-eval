@@ -244,15 +244,16 @@ class Qwen2_5_VL_VScan(lmms):
                         }
                     )
                 elif isinstance(v, str) and v.lower().endswith((".mp4", ".avi", ".mov", ".mkv")):
-                    processed_visuals.append(
-                        {
-                            "type": "video",
-                            "video": v,
-                            "max_pixels": self.max_pixels,
-                            "min_pixels": self.min_pixels,
-                            "max_frames": self.max_num_frames,
-                        }
-                    )
+                    video_entry = {
+                        "type": "video",
+                        "video": v,
+                        "max_pixels": self.max_pixels,
+                        "min_pixels": self.min_pixels,
+                        "max_frames": self.max_num_frames,
+                    }
+                    if hasattr(self, 'fps') and self.fps is not None:
+                        video_entry["fps"] = float(self.fps)
+                    processed_visuals.append(video_entry)
                 else:
                     # Treat as image path/url/base64
                     processed_visuals.append(

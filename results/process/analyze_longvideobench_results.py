@@ -99,5 +99,5 @@ def analyze_longvideobench_results(samples_file):
     return subset_scores, overall_accuracy
 
 if __name__ == "__main__":
-    samples_file = "results/qwen25_vl_xattention/1fps/Qwen__Qwen2.5-VL-7B-Instruct/20250910_101908_samples_longvideobench_val_v.jsonl"
+    samples_file = "results/sparse/qwen25_vl_trishape/1fps/cc594898137f460bfe9f0759e9844b3ce807cfb5__/20250911_231443_samples_longvideobench_val_v.jsonl"
     analyze_longvideobench_results(samples_file)

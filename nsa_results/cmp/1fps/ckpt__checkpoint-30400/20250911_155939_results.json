@@ -1,0 +1,125 @@
+{
+  "results": {
+    "longtimescope": {
+      "alias": "longtimescope",
+      "timescope_perception_score,none": 25.11111111111111,
+      "timescope_perception_score_stderr,none": "N/A"
+    }
+  },
+  "group_subtasks": {
+    "longtimescope": []
+  },
+  "configs": {
+    "longtimescope": {
+      "task": "longtimescope",
+      "dataset_path": "Apollo-LMMs/LongTimeScope2",
+      "dataset_kwargs": {
+        "token": true
+      },
+      "test_split": "test",
+      "full_docs": false,
+      "process_results_use_image": false,
+      "doc_to_visual": "<function timescope_doc_to_visual at 0x719e80f44540>",
+      "doc_to_text": "input",
+      "doc_to_target": "answer",
+      "process_results": "<function timescope_process_results at 0x719e80f451c0>",
+      "description": "",
+      "target_delimiter": " ",
+      "fewshot_delimiter": "\n\n",
+      "num_fewshot": 0,
+      "metric_list": [
+        {
+          "metric": "timescope_perception_score",
+          "aggregation": "<function timescope_aggregate_results at 0x719e80f45760>",
+          "higher_is_better": true
+        }
+      ],
+      "output_type": "generate_until",
+      "generation_kwargs": {
+        "max_new_tokens": 16,
+        "temperature": 0.0,
+        "top_p": 1.0,
+        "num_beams": 1,
+        "do_sample": false,
+        "until": [
+          "\n\n"
+        ]
+      },
+      "repeats": 1,
+      "should_decontaminate": false,
+      "metadata": [
+        {
+          "version": 0.0
+        }
+      ],
+      "lmms_eval_specific_kwargs": {
+        "default": {
+          "pre_prompt": "",
+          "post_prompt": "\nAnswer with the option's letter from the given choices directly."
+        },
+        "gpt4v": {
+          "pre_prompt": "",
+          "post_prompt": "Answer the question with A, B, C, or D."
+        },
+        "llava_vid": {
+          "pre_prompt": "",
+          "post_prompt": "The best answer is:"
+        },
+        "xcomposer2_4khd": {
+          "pre_prompt": "[UNUSED_TOKEN_146]user\n",
+          "post_prompt": " Answer this question with A, B, C, or D.[UNUSED_TOKEN_145]\n[UNUSED_TOKEN_146]assistant\n"
+        },
+        "pre_prompt": "",
+        "post_prompt": "\nAnswer with the option's letter from the given choices directly."
+      }
+    }
+  },
+  "versions": {
+    "longtimescope": "Yaml"
+  },
+  "n-shot": {
+    "longtimescope": 0
+  },
+  "higher_is_better": {
+    "longtimescope": {
+      "timescope_perception_score": true
+    }
+  },
+  "n-samples": {
+    "longtimescope": {
+      "original": 450,
+      "effective": 450
+    }
+  },
+  "config": {
+    "model": "doneright",
+    "model_args": "pretrained=ckpt/checkpoint-30400,max_pixels=200704,interleave_visuals=False,fps=1,attn_implementation=flash_attention_2,video_decode_backend=decord,max_num_frames=500",
+    "batch_size": "1",
+    "batch_sizes": [],
+    "device": null,
+    "use_cache": null,
+    "limit": null,
+    "bootstrap_iters": 100000,
+    "gen_kwargs": "",
+    "random_seed": 0,
+    "numpy_seed": 1234,
+    "torch_seed": 1234,
+    "fewshot_seed": 1234
+  },
+  "git_hash": "6ef6b35",
+  "date": "20250911_155939",
+  "task_hashes": {
+    "longtimescope": "5f17202a74192c0cc34a72ce5a666398b8f69556f4b3555bc274f8fa86029518"
+  },
+  "model_source": "doneright",
+  "model_name": "ckpt/checkpoint-30400",
+  "model_name_sanitized": "ckpt__checkpoint-30400",
+  "system_instruction": null,
+  "system_instruction_sha": null,
+  "fewshot_as_multiturn": false,
+  "chat_template": null,
+  "chat_template_sha": null,
+  "start_time": 127083.829625421,
+  "end_time": 137465.563156246,
+  "total_evaluation_time_seconds": "10381.733530825004"
+}

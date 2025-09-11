@@ -255,7 +255,10 @@ class Qwen2_5_VL(lmms):
                                     first_frame = vr[0].asnumpy()
                                     height, width = first_frame.shape[:2]
                                     # max_pixels = height * width
-                                    processed_visuals.append({"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames})
+                                    video_entry = {"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames}
+                                if hasattr(self, 'fps') and self.fps is not None:
+                                    video_entry["fps"] = float(self.fps)
+                                processed_visuals.append(video_entry)
                                 except Exception as e:
                                     if "EOF" in str(e) or "DECORDError" in str(e):
                                         # Handle EOF errors by using available frames
@@ -268,7 +271,10 @@ class Qwen2_5_VL(lmms):
                                                 frame_idx = min(len(vr) // 2, len(vr) - 1)
                                                 first_frame = vr[frame_idx].asnumpy()
                                                 height, width = first_frame.shape[:2]
-                                                processed_visuals.append({"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames})
+                                                video_entry = {"type": "video", "video": visual, "max_pixels": self.max_pixels, "min_pixels": self.min_pixels, "max_frames": self.max_num_frames}
+                                if hasattr(self, 'fps') and self.fps is not None:
+                                    video_entry["fps"] = float(self.fps)
+                                processed_visuals.append(video_entry)
                                             else:
                                                 print(f"Error: Video {visual} has no readable frames, skipping...")
                                                 continue
